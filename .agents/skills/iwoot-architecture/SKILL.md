@@ -29,6 +29,8 @@ UI → services → app/api → domain (resale/ai) → repositories (Admin)
 
 API routes: verify token (`getAuthContext` / `getUidFromRequest`), ignore client `userId`, validate with `lib/validators` (incl. research/`disposition`), check store/brand FKs via `verifyOwnedIdForUser` wrappers.
 
+Firestore writes: never pass `undefined` — use `stripUndefinedDeep` / `pickDefined` (`lib/utils/firestore-sanitize.ts`) in repositories and MCP upserts. Omit unknown optionals; use `null` only when intentionally clearing. Roadmap: `docs/ASSET_MANAGEMENT_PLAN.md`.
+
 ## Denormalization (keep)
 
 Product `brand` + optional `brandId`; have `purchaseLocation` + optional `storeId`. Display strings plus optional profile links. Do not “normalize away” the strings.

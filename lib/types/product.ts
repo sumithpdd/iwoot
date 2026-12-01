@@ -58,6 +58,10 @@ export interface BaseProduct {
   size?: string
   condition?: string
   notes?: string
+  /** Physical unit serial / IMEI when known */
+  serialNumber?: string
+  /** Free-form tags (search / filters) */
+  tags?: string[]
 }
 
 export interface WantProduct extends BaseProduct {

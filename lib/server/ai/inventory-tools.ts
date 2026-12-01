@@ -120,7 +120,7 @@ export function buildInventoryChatTools(uid: string) {
 
     upsert_want_product: tool({
       description:
-        "Create or update an “I want” product. Always set description when known. Creates/links a Brand profile by default. For photos pass direct imageUrls (https image files or data:image), not gallery HTML pages.",
+        "Create or update an “I want” product. Always set description when known. Creates/links a Brand profile by default. For photos pass direct imageUrls (https image files or data:image), not gallery HTML pages. Omit unknown optionals — do not send undefined/null placeholders.",
       inputSchema: z.object({
         productId: z.string().optional(),
         name: z.string(),
@@ -152,6 +152,64 @@ export function buildInventoryChatTools(uid: string) {
           .describe("Direct image file URLs to store on the product"),
       }),
       execute: async (args) => h.upsert_want_product(args),
+    }),
+
+    create_have_product: tool({
+      description:
+        "Create an owned (I have) product without a prior want. Omit unknown fields. priceBought is required.",
+      inputSchema: z.object({
+        name: z.string(),
+        brand: z.string(),
+        website: z.string().url(),
+        priceBought: z.number().positive(),
+        originalPrice: z.number().positive().optional(),
+        date: z.string().optional(),
+        model: z.string().optional(),
+        sku: z.string().optional(),
+        color: z.string().optional(),
+        category: z.string().optional(),
+        condition: z.string().optional(),
+        notes: z.string().optional(),
+        description: z.string().optional(),
+        purchaseLocation: z.string().optional(),
+        serialNumber: z.string().optional(),
+        warrantyExpiry: z.string().optional(),
+        ensureBrand: z.boolean().optional(),
+        imageUrls: z.array(z.string()).optional(),
+        rejectDuplicate: z.boolean().optional(),
+      }),
+      execute: async (args) => h.create_have_product(args),
+    }),
+
+    update_have_product: tool({
+      description:
+        "Partial update of an owned product (productId or matchQuery required). Only send fields to change.",
+      inputSchema: z.object({
+        productId: z.string().optional(),
+        matchQuery: z.string().optional(),
+        name: z.string().optional(),
+        brand: z.string().optional(),
+        website: z.string().url().optional(),
+        priceBought: z.number().positive().optional(),
+        originalPrice: z.number().positive().optional(),
+        date: z.string().optional(),
+        model: z.string().optional(),
+        sku: z.string().optional(),
+        color: z.string().optional(),
+        category: z.string().optional(),
+        condition: z.string().optional(),
+        notes: z.string().optional(),
+        description: z.string().optional(),
+        purchaseLocation: z.string().optional(),
+        serialNumber: z.string().optional(),
+        warrantyExpiry: z.string().optional(),
+        listingStatus: z.enum(["not_listed", "selling", "sold"]).optional(),
+        disposition: z
+          .enum(["kept", "selling", "sold", "gifted", "recycled"])
+          .optional(),
+        imageUrls: z.array(z.string()).optional(),
+      }),
+      execute: async (args) => h.update_have_product(args),
     }),
 
     list_brands: tool({

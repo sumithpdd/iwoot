@@ -1,5 +1,6 @@
 import { getAdminFirestore } from "@/lib/server/firebase-admin"
 import type { Brand } from "@/lib/types/brand"
+import { stripUndefinedDeep } from "@/lib/utils/firestore-sanitize"
 
 const COLLECTION = "brands"
 
@@ -25,11 +26,13 @@ export async function createBrandDoc(
 ): Promise<string> {
   const db = getAdminFirestore()
   const now = new Date().toISOString()
-  const ref = await db.collection(COLLECTION).add({
-    ...data,
-    createdAt: now,
-    updatedAt: now,
-  })
+  const ref = await db.collection(COLLECTION).add(
+    stripUndefinedDeep({
+      ...data,
+      createdAt: now,
+      updatedAt: now,
+    })
+  )
   return ref.id
 }
 
@@ -38,10 +41,12 @@ export async function updateBrandDoc(brandId: string, updates: Record<string, un
   await db
     .collection(COLLECTION)
     .doc(brandId)
-    .update({
-      ...updates,
-      updatedAt: new Date().toISOString(),
-    })
+    .update(
+      stripUndefinedDeep({
+        ...updates,
+        updatedAt: new Date().toISOString(),
+      })
+    )
 }
 
 export async function deleteBrandDoc(brandId: string): Promise<void> {

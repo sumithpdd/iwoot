@@ -100,7 +100,9 @@ Also accepted: Firebase ID token as Bearer (full read+write for that user), or `
 | `list_want_research` | Baskets + want products overview |
 | `get_want_details` | Full visits, benchmarks, plan |
 | `upsert_want_basket` | Multi-item shopping plan |
-| `upsert_want_product` | Create/update want SKU (**set `description`**, auto brand, optional `imageUrls`) |
+| `upsert_want_product` | Create/update want SKU (**set `description`**, auto brand, optional `imageUrls`). **Omit unknown optionals** — do not send `undefined` |
+| `create_have_product` | Create owned product **without** a prior want (`priceBought` required) |
+| `update_have_product` / `upsert_have_product` | Partial update / idempotent upsert for owned products |
 | `list_brands` / `upsert_brand` | Brand profiles |
 | `attach_brand_to_product` | Link Apple/etc. brand to a product |
 | `attach_product_images` | Store photos from **direct** image URLs (not gallery HTML) |

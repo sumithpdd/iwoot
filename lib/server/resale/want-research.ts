@@ -24,6 +24,7 @@ import type {
 } from "@/lib/types/want-research"
 import { isAbsoluteUrl } from "@/lib/utils/http-url"
 import { matchOwnedProduct } from "@/lib/utils/match-owned-product"
+import { pickDefined } from "@/lib/utils/firestore-sanitize"
 
 const BUYING_STAGES = new Set<BuyingStage>([
   "researching",
@@ -208,27 +209,28 @@ export async function upsertWantProduct(
     if (!existing || existing.userId !== uid || existing.type !== "want") {
       return { ok: false, error: "Want product not found" }
     }
-    await updateProductDoc(input.productId, {
+    // Partial update: omitted optionals leave existing values alone (do not write null).
+    const patch = pickDefined({
       name: input.name.trim(),
       brand: brandName,
       website: input.website.trim(),
       originalPrice: input.originalPrice,
-      targetPrice: input.targetPrice ?? null,
-      currentPrice: input.currentPrice ?? null,
-      model: input.model ?? null,
-      sku: input.sku ?? null,
-      color: input.color ?? null,
-      size: input.size ?? null,
-      category: input.category ?? null,
-      notes: input.notes ?? null,
-      ...(description !== undefined ? { description } : {}),
-      researchSummary: input.researchSummary ?? null,
-      buyingStage: input.buyingStage ?? null,
-      wantBasketId:
-        input.wantBasketId === undefined ? undefined : input.wantBasketId,
-      specifications: input.specifications ?? null,
-      ...(brandId !== undefined ? { brandId } : {}),
+      targetPrice: input.targetPrice,
+      currentPrice: input.currentPrice,
+      model: input.model,
+      sku: input.sku,
+      color: input.color,
+      size: input.size,
+      category: input.category,
+      notes: input.notes,
+      description,
+      researchSummary: input.researchSummary,
+      buyingStage: input.buyingStage,
+      wantBasketId: input.wantBasketId,
+      specifications: input.specifications,
+      brandId,
     })
+    await updateProductDoc(input.productId, patch as Record<string, unknown>)
 
     let imagesAttached = 0
     if (input.imageUrls?.length) {
@@ -250,8 +252,9 @@ export async function upsertWantProduct(
     }
   }
 
-  const id = await createProductDoc({
-    type: "want",
+  // Create: omit undefined optionals entirely (Firestore forbids undefined).
+  const createPayload = pickDefined({
+    type: "want" as const,
     name: input.name.trim(),
     brand: brandName,
     website: input.website.trim(),
@@ -266,7 +269,7 @@ export async function upsertWantProduct(
     size: input.size,
     category: input.category,
     notes: input.notes,
-    description: description || undefined,
+    description,
     researchSummary: input.researchSummary,
     buyingStage: input.buyingStage || "researching",
     wantBasketId: input.wantBasketId ?? null,
@@ -276,7 +279,11 @@ export async function upsertWantProduct(
     priceBenchmarks: [],
     researchLinks: [],
     buyingPlanSteps: [],
-  } as Omit<WantProduct, "id" | "createdAt" | "updatedAt">)
+  })
+
+  const id = await createProductDoc(
+    createPayload as Omit<WantProduct, "id" | "createdAt" | "updatedAt">
+  )
 
   let imagesAttached = 0
   if (input.imageUrls?.length) {

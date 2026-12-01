@@ -1,5 +1,6 @@
 import { getAdminFirestore } from "@/lib/server/firebase-admin"
 import type { WantBasket } from "@/lib/types/want-basket"
+import { stripUndefinedDeep } from "@/lib/utils/firestore-sanitize"
 
 const COLLECTION = "wantBaskets"
 
@@ -53,11 +54,13 @@ export async function createWantBasketDoc(
 ): Promise<string> {
   const db = getAdminFirestore()
   const now = new Date().toISOString()
-  const ref = await db.collection(COLLECTION).add({
-    ...data,
-    createdAt: now,
-    updatedAt: now,
-  })
+  const ref = await db.collection(COLLECTION).add(
+    stripUndefinedDeep({
+      ...data,
+      createdAt: now,
+      updatedAt: now,
+    })
+  )
   return ref.id
 }
 
@@ -67,11 +70,13 @@ export async function createWantBasketDocWithId(
 ): Promise<string> {
   const db = getAdminFirestore()
   const now = new Date().toISOString()
-  await db.collection(COLLECTION).doc(id).set({
-    ...data,
-    createdAt: now,
-    updatedAt: now,
-  })
+  await db.collection(COLLECTION).doc(id).set(
+    stripUndefinedDeep({
+      ...data,
+      createdAt: now,
+      updatedAt: now,
+    })
+  )
   return id
 }
 
@@ -83,10 +88,12 @@ export async function updateWantBasketDoc(
   await db
     .collection(COLLECTION)
     .doc(id)
-    .update({
-      ...updates,
-      updatedAt: new Date().toISOString(),
-    })
+    .update(
+      stripUndefinedDeep({
+        ...updates,
+        updatedAt: new Date().toISOString(),
+      })
+    )
 }
 
 export async function deleteWantBasketDoc(id: string): Promise<void> {

@@ -34,6 +34,8 @@ Complete guide to all documentation files in the IWOOT project.
    - Inventory in Firestore vs static `lib/data`
    - What not to commit (seed APIs, Admin scripts)
 
+2b. **`docs/ASSET_MANAGEMENT_PLAN.md`** - Phased plan for documents, warranties, trade-ins, MCP, Sonos reconciliation
+
 3. **`docs/DEVELOPER_GUIDE.md`** - Comprehensive developer guide
    - File-by-file breakdown
    - Common patterns

@@ -216,6 +216,88 @@ export function createIwootMcpServer(
     async (args) => wrap(() => h.upsert_want_product(args))
   )
 
+  const haveOptionalFields = {
+    originalPrice: z.number().positive().optional(),
+    date: z.string().optional(),
+    model: z.string().optional(),
+    sku: z.string().optional(),
+    color: z.string().optional(),
+    size: z.string().optional(),
+    category: z.string().optional(),
+    condition: z.string().optional(),
+    notes: z.string().optional(),
+    description: z.string().optional(),
+    purchaseLocation: z.string().optional(),
+    storeId: z.string().nullable().optional(),
+    brandId: z.string().nullable().optional(),
+    ensureBrand: z.boolean().optional(),
+    brandWebsite: z.string().url().optional(),
+    warrantyExpiry: z.string().optional(),
+    serialNumber: z.string().optional(),
+    listingStatus: z.enum(["not_listed", "selling", "sold"]).optional(),
+    listingPlatforms: z.array(z.string()).optional(),
+    disposition: z
+      .enum(["kept", "selling", "sold", "gifted", "recycled"])
+      .optional(),
+    soldAt: z.string().optional(),
+    soldWhere: z.string().optional(),
+    specifications: z.record(z.string(), z.string()).optional(),
+    imageUrls: z.array(z.string()).optional(),
+    rejectDuplicate: z.boolean().optional(),
+  }
+
+  server.registerTool(
+    "create_have_product",
+    {
+      description:
+        "Create an owned (I have) product directly — no want record required. Omit optional fields rather than inventing values. Omitted optionals are not written (avoids Firestore undefined errors).",
+      inputSchema: {
+        name: z.string(),
+        brand: z.string(),
+        website: z.string().url(),
+        priceBought: z.number().positive(),
+        ...haveOptionalFields,
+      },
+    },
+    async (args) => wrap(() => h.create_have_product(args))
+  )
+
+  server.registerTool(
+    "update_have_product",
+    {
+      description:
+        "Partial update of an owned product. Pass productId or matchQuery. Only provided fields change.",
+      inputSchema: {
+        productId: z.string().optional(),
+        matchQuery: z.string().optional(),
+        name: z.string().optional(),
+        brand: z.string().optional(),
+        website: z.string().url().optional(),
+        priceBought: z.number().positive().optional(),
+        ...haveOptionalFields,
+      },
+    },
+    async (args) => wrap(() => h.update_have_product(args))
+  )
+
+  server.registerTool(
+    "upsert_have_product",
+    {
+      description:
+        "Create or update an owned product (idempotent via productId / matchQuery / duplicate detection).",
+      inputSchema: {
+        productId: z.string().optional(),
+        matchQuery: z.string().optional(),
+        name: z.string().optional(),
+        brand: z.string().optional(),
+        website: z.string().url().optional(),
+        priceBought: z.number().positive().optional(),
+        ...haveOptionalFields,
+      },
+    },
+    async (args) => wrap(() => h.upsert_have_product(args))
+  )
+
   server.registerTool(
     "upsert_brand",
     {

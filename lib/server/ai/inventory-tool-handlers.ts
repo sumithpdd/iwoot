@@ -36,6 +36,7 @@ import {
   upsertBrand,
 } from "@/lib/server/resale/brands"
 import { attachProductImages } from "@/lib/server/resale/product-media"
+import { upsertHaveProduct } from "@/lib/server/resale/have-products"
 import type { HaveProduct, ListingStatus, Product, WantProduct } from "@/lib/types/product"
 import type { BuyingStage, HaveDisposition } from "@/lib/types/want-research"
 import { getListingPlatforms, getListingStatus } from "@/lib/utils/product-listing"
@@ -224,6 +225,26 @@ export function createInventoryToolHandlers(uid: string) {
     upsert_want_product: (
       args: Parameters<typeof upsertWantProduct>[1]
     ) => upsertWantProduct(uid, args),
+
+    create_have_product: (
+      args: Parameters<typeof upsertHaveProduct>[1]
+    ) => upsertHaveProduct(uid, { ...args, productId: undefined }),
+
+    update_have_product: (
+      args: Parameters<typeof upsertHaveProduct>[1]
+    ) => {
+      if (!args.productId && !args.matchQuery) {
+        return Promise.resolve({
+          ok: false as const,
+          error: "productId or matchQuery is required for update_have_product",
+        })
+      }
+      return upsertHaveProduct(uid, args)
+    },
+
+    upsert_have_product: (
+      args: Parameters<typeof upsertHaveProduct>[1]
+    ) => upsertHaveProduct(uid, args),
 
     list_brands: () => listBrands(uid),
 
