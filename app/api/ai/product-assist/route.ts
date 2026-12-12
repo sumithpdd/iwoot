@@ -82,9 +82,7 @@ export async function POST(request: Request) {
   if (!hasGeminiApiKey()) {
     return Response.json({
       ...DEMO_PRODUCT_ASSIST_FIELDS,
-      demo: true,
-      usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
-      estimatedCostUsd: 0,
+      usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
     })
   }
 
