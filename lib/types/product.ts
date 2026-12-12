@@ -21,14 +21,73 @@ export type {
   ResearchVisit,
 }
 
-/** One product photo; legacy docs may still store plain URL strings in `images`. */
+export type ProductMediaCategory =
+  | "product_photo"
+  | "packaging"
+  | "serial_label"
+  | "receipt"
+  | "invoice"
+  | "warranty"
+  | "contract"
+  | "condition_evidence"
+  | "resale_photo"
+  | "other"
+
+export type ProductMediaVisibility = "private" | "public"
+
+/** One product photo/document preview; legacy docs may still store plain URL strings. */
 export interface ProductImageEntry {
   url: string
   tags?: string[]
+  id?: string
+  mediaCategory?: ProductMediaCategory
+  description?: string
+  isPrimary?: boolean
+  mimeType?: string
+  originalName?: string
+  uploadedAt?: string
+  visibility?: ProductMediaVisibility
+  source?: string
+  checksum?: string
+  sizeBytes?: number
 }
+
+export type ProductRelationType =
+  | "accessory_for"
+  | "compatible_with"
+  | "part_of_bundle"
+  | "replacement_for"
+  | "replaced_by"
+  | "trade_in_for"
+
+export type ProductRelationship = {
+  productId: string
+  relation: ProductRelationType
+  notes?: string
+}
+
+/** Purchase / ownership lifecycle (separate from resale listingStatus). */
+export type OwnershipStatus =
+  | "researching"
+  | "shortlisted"
+  | "ordered"
+  | "dispatched"
+  | "delivered"
+  | "owned"
+  | "return_pending"
+  | "returned"
+  | "trade_in_pending"
+  | "traded_in"
+  | "sold"
+  | "archived"
+
+/** Bump when a stored product document shape breaks (additive fields do not require a bump). */
+export const PRODUCT_SCHEMA_VERSION = 1
 
 export interface BaseProduct {
   id?: string
+  /** Stored document schema version (see PRODUCT_SCHEMA_VERSION). */
+  schemaVersion?: number
   name: string
   brand: string
   /** Optional link to a `brands` profile (same pattern as `storeId` for stores) */
@@ -62,6 +121,16 @@ export interface BaseProduct {
   serialNumber?: string
   /** Free-form tags (search / filters) */
   tags?: string[]
+  /** Soft-archive without deleting history */
+  archived?: boolean
+  archivedAt?: string
+  ownershipStatus?: OwnershipStatus
+  orderReference?: string
+  purchaseUrl?: string
+  retailer?: string
+  relatedProducts?: ProductRelationship[]
+  /** Documents stored as media entries with receipt/invoice categories, plus optional receiptId */
+  documents?: ProductImageEntry[]
 }
 
 export interface WantProduct extends BaseProduct {
@@ -83,7 +152,10 @@ export interface WantProduct extends BaseProduct {
 
 export interface HaveProduct extends BaseProduct {
   type: "have"
+  /** Actual device purchase price; may be 0 when `priceBoughtUnknown` */
   priceBought: number
+  /** True when handset/device price is not verified (e.g. mobile contract) */
+  priceBoughtUnknown?: boolean
   priceHistory?: PriceHistory[]
   /** Saved store profile (see /api/stores); `null` on PATCH clears */
   storeId?: string | null

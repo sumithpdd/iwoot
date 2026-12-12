@@ -40,48 +40,9 @@ NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=your_measurement_id
 
 ### 3. Configure Firebase Security Rules
 
-**⚠️ CRITICAL**: You must set security rules or you'll get permission errors!
+**⚠️ CRITICAL:** Client SDKs must be **denied**. The web app uses Firebase Auth only; data goes through Next.js API routes + Admin SDK.
 
-1. Go to [Firebase Console](https://console.firebase.google.com/)
-2. Select your project → **Firestore Database** → **Rules** tab
-3. Paste these rules:
-
-```javascript
-rules_version = '2';
-service cloud.firestore {
-  match /databases/{database}/documents {
-    function isAuthenticated() {
-      return request.auth != null;
-    }
-    function isOwner(userId) {
-      return isAuthenticated() && request.auth.uid == userId;
-    }
-    match /products/{productId} {
-      allow read: if isOwner(resource.data.userId);
-      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
-      allow update: if isOwner(resource.data.userId) && request.resource.data.userId == request.auth.uid;
-      allow delete: if isOwner(resource.data.userId);
-    }
-    match /receipts/{receiptId} {
-      allow read: if isOwner(resource.data.userId);
-      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
-      allow update: if isOwner(resource.data.userId) && request.resource.data.userId == request.auth.uid;
-      allow delete: if isOwner(resource.data.userId);
-    }
-    match /stores/{storeId} {
-      allow read: if isOwner(resource.data.userId);
-      allow create: if isAuthenticated() && request.resource.data.userId == request.auth.uid;
-      allow update: if isOwner(resource.data.userId) && request.resource.data.userId == request.auth.uid;
-      allow delete: if isOwner(resource.data.userId);
-    }
-    match /users/{userId} {
-      allow read, write: if isOwner(userId);
-    }
-  }
-}
-```
-
-4. Click **Publish**
+Deploy the repo rule files (`firestore.rules`, `storage.rules`) or see `docs/FIRESTORE_RULES.md`. After publish, an unauthenticated Firestore read and Storage list must return `PERMISSION_DENIED` / 403.
 
 ### 4. Run Development Server
 ```bash

@@ -55,7 +55,9 @@ Lifecycle: `researching` → `shortlisted` → `ready_to_buy` → `ordered` → 
 
 Example: “What am I researching?” / “Add Best Buy visit…” / “Record Gumtree listing…”
 
-When creating wants via MCP/ChatGPT: always set `description`; brand auto-links via `ensureBrand`; photos need **direct image URLs** (`attach_product_images`), not gallery pages (`add_research_link` is bookmarks only).
+When creating wants via MCP/ChatGPT: always set `description`; brand auto-links via `ensureBrand`; photos need **direct image URLs** (`upload_product_image` / `attach_product_images`), not gallery pages (`add_research_link` is bookmarks only).
+
+P0 inventory MCP (same handlers as Gemini): `search_products`, `create_have_product`, `update_product` / `update_have_product`, `upsert_product`, `get_product_details`, `archive_product`, `link_products`, `get_related_products`, media tools (`upload_product_image`, `upload_product_document`, `list_product_media`, `set_primary_product_image`, `remove_product_media`, signed `create_media_upload_session` → PUT → `finalize_media_upload`). Ownership lifecycle is separate from resale `listingStatus`. Do not write production inventory until the user approves.
 
 ## Listing fields (have)
 

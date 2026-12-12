@@ -1,6 +1,11 @@
+import "server-only"
 import admin from "firebase-admin"
 import { getAdminFirestore } from "@/lib/server/firebase-admin"
-import { Product, ProductType } from "@/lib/types/product"
+import {
+  PRODUCT_SCHEMA_VERSION,
+  Product,
+  ProductType,
+} from "@/lib/types/product"
 import { stripUndefinedDeep } from "@/lib/utils/firestore-sanitize"
 
 const COLLECTION = "products"
@@ -46,6 +51,9 @@ export async function createProductDoc(
   const now = new Date().toISOString()
   const docData = stripUndefinedDeep({
     ...data,
+    schemaVersion:
+      (data as { schemaVersion?: number }).schemaVersion ??
+      PRODUCT_SCHEMA_VERSION,
     createdAt: now,
     updatedAt: now,
   })
@@ -62,6 +70,9 @@ export async function createProductDocWithId(
   await db.collection(COLLECTION).doc(productId).create(
     stripUndefinedDeep({
       ...data,
+      schemaVersion:
+        (data as { schemaVersion?: number }).schemaVersion ??
+        PRODUCT_SCHEMA_VERSION,
       createdAt: now,
       updatedAt: now,
     })

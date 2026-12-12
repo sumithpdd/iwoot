@@ -1,0 +1,59 @@
+# IWOOT HTTP API (product contract)
+
+All browser data access goes through these routes with a Firebase **ID token** (`Authorization: Bearer …`), except public sell-compare pages (Server Components + Admin SDK) and MCP (`docs/MCP.md`).
+
+Prefer **additive** changes. Breaking changes need a new path and an update here in the same PR.
+
+## Auth
+
+| Mechanism | Used by |
+|-----------|---------|
+| Firebase ID token | Web app services |
+| MCP opaque token `iwootmcp_…` | Claude / Cursor |
+| MCP OAuth | ChatGPT custom app |
+
+Server ignores client-supplied `userId`.
+
+## Inventory
+
+| Method | Path | Notes |
+|--------|------|--------|
+| GET/POST | `/api/products` | List / create; creates set `schemaVersion` |
+| GET/PATCH/DELETE | `/api/products/[id]` | Owner only |
+| GET | `/api/products/[id]/photos/zip` | Owner zip of images |
+| GET/POST | `/api/receipts` | |
+| GET/PATCH/DELETE | `/api/receipts/[id]` | |
+| GET | `/api/receipts/by-product/[productId]` | |
+| GET/POST | `/api/stores`, `/api/brands` | |
+| PATCH/DELETE | `/api/stores/[id]`, `/api/brands/[id]` | |
+| GET/POST | `/api/want-baskets` | |
+| GET/PATCH/DELETE | `/api/want-baskets/[id]` | |
+
+## Media
+
+| Method | Path | Notes |
+|--------|------|--------|
+| POST | `/api/storage/upload` | Multipart; Admin Storage under `users/{uid}/products/…` |
+
+## AI (server-only Gemini)
+
+| Method | Path | Notes |
+|--------|------|--------|
+| POST | `/api/chat` | Stream UI messages; demo stream if no API key |
+| POST | `/api/ai/product-assist` | JSON `{ fields }`; demo fields if no API key |
+
+Model id: `GEMINI_MODEL` / `GOOGLE_GENERATIVE_AI_MODEL` via `lib/server/gemini-model.ts`.
+
+## MCP
+
+| Method | Path | Notes |
+|--------|------|--------|
+| POST | `/api/mcp` | Streamable HTTP MCP |
+| CRUD | `/api/mcp/tokens` | Mint/revoke connector tokens |
+| OAuth | `/oauth/authorize`, `/api/oauth/*` | ChatGPT |
+
+Tool implementations: `createInventoryToolHandlers` — see `docs/MCP.md`.
+
+## Public reference
+
+Sell-compare venue grids are **not** per-user inventory. Served as Server Components from Admin reads of `sellComparePages` (no owner PII).

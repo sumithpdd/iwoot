@@ -101,11 +101,19 @@ Also accepted: Firebase ID token as Bearer (full read+write for that user), or `
 | `get_want_details` | Full visits, benchmarks, plan |
 | `upsert_want_basket` | Multi-item shopping plan |
 | `upsert_want_product` | Create/update want SKU (**set `description`**, auto brand, optional `imageUrls`). **Omit unknown optionals** — do not send `undefined` |
-| `create_have_product` | Create owned product **without** a prior want (`priceBought` required) |
+| `create_have_product` | Create owned product **without** a prior want (`priceBought` required; supports `ownershipStatus`, `orderReference`, `retailer`) |
 | `update_have_product` / `upsert_have_product` | Partial update / idempotent upsert for owned products |
+| `search_products` | Search by name/brand/model/SKU/category/order ref/ownership |
+| `get_product_details` | Compact or detailed product + media + relationships |
+| `update_product` / `upsert_product` | Generic partial update / have upsert |
+| `archive_product` | Soft-archive |
+| `link_products` / `get_related_products` | Accessory / replacement / trade-in relationships |
 | `list_brands` / `upsert_brand` | Brand profiles |
 | `attach_brand_to_product` | Link Apple/etc. brand to a product |
-| `attach_product_images` | Store photos from **direct** image URLs (not gallery HTML) |
+| `attach_product_images` / `upload_product_image` | Store photos from **direct** image URLs, data URLs, or base64 |
+| `upload_product_document` | Private receipt/invoice/warranty/contract (image or PDF) |
+| `list_product_media` / `update_product_media` / `set_primary_product_image` / `remove_product_media` | Media library ops |
+| `create_media_upload_session` / `finalize_media_upload` | Signed PUT upload when binary cannot go through MCP |
 | `add_research_visit` | Store / online check |
 | `add_price_benchmark` | UK/US price row |
 | `add_research_link` | Attach URL (bookmarks only — not product photos) |
@@ -113,28 +121,36 @@ Also accepted: Firebase ID token as Bearer (full read+write for that user), or `
 | `update_buying_stage` | researching → … → bought |
 | `convert_want_to_have` | Mark purchased |
 
-**Photos via ChatGPT / Claude**
+**Photos / documents via ChatGPT / Claude**
 
 | What | Name |
 |------|------|
-| MCP tool (preferred) | **`attach_product_images`** — args: `query` (product name/id), `imageUrls` (string[] of direct image files), optional `tags` |
-| Also on create/update | **`upsert_want_product`** field **`imageUrls`** |
-| Browser / app HTTP upload | **`POST /api/storage/upload`** (multipart; Bearer Firebase ID token) — not used by ChatGPT |
+| Photos | **`upload_product_image`** / **`attach_product_images`** — direct `https` image file, `data:image;base64,…`, or `base64`+`mimeType` |
+| Documents | **`upload_product_document`** — image or PDF; always `visibility=private` |
+| Large binary clients | **`create_media_upload_session`** → client PUT → **`finalize_media_upload`** |
+| Also on create/update | **`upsert_want_product`** / **`create_have_product`** field **`imageUrls`** |
+| Browser / app HTTP upload | **`POST /api/storage/upload`** (multipart; Bearer Firebase ID token) |
 | Zip download | **`GET /api/products/{id}/photos/zip`** |
 
-MCP cannot receive binary chat attachments. Pass **direct** `https://…jpg/png` or `data:image;base64,…`. Apple gallery / bag HTML pages are **not** photos — use `add_research_link` for those.
+MCP cannot read ChatGPT sandbox paths or local disk paths. Pass direct HTTPS file URLs, data URLs, or use the signed upload session. Gallery/HTML pages are **not** photos — use `add_research_link` for bookmarks.
 
-After deploying, **refresh the ChatGPT custom app tools** (Apps → app details → refresh) so `attach_product_images` appears. `get_want_details` / `get_product` return `uploadedImageCount` separately from `researchLinkCount`.
+Private media (`receipt`, `invoice`, `warranty`, `contract`, `serial_label`) never becomes a public resale image automatically.
+
+After deploying, **refresh the ChatGPT custom app tools** so new tools appear.
 
 ## Example prompts (Claude / ChatGPT)
 
 > What am I researching to buy right now?
 
-> Show details for my Orlando Apple basket — visits and UK prices.
+> Create my Apple iPhone Duo 1TB Night Sky as owned (iD Mobile order 150333578, received 9 Dec 2026). Handset purchase price is unverified — do not invent it. Contract is £75.99/mo for 24 months starting 8 Dec.
 
-> I checked John Lewis: iPad Pro 13 1TB nano-texture still £2,199 — add that benchmark.
+> Search for Spigen accessories on Amazon order 203-9640329-4709911 and link them as accessories for the Duo.
 
-> I bought the 46 mm Watch for £419 at Apple UK — convert that want to have.
+> Attach these packaging photos to the Spigen Ultra Hybrid case (direct image URLs).
+
+> Upload the iD welcome PDF as a private contract document on the Duo.
+
+> Mark my iPhone 16 Pro Max trade-in as trade_in_pending with Currys ref 449989261 (£540 + £50 bonus expected).
 
 > Draft a Gumtree ad for my Sonos Move and record the live listing at &lt;url&gt; for £200.
 
@@ -149,6 +165,9 @@ Signed-in dashboard chat (`POST /api/chat`) uses the **same handlers** (`lib/ser
 | Tool implementations | `lib/server/ai/inventory-tool-handlers.ts` |
 | Gemini wrapper | `lib/server/ai/inventory-tools.ts` |
 | MCP registration | `lib/server/mcp/iwoot-mcp-server.ts` |
+| Have create/update | `lib/server/resale/have-products.ts` |
+| Search / relations / archive | `lib/server/resale/product-inventory.ts` |
+| Media + signed upload | `lib/server/resale/product-media.ts` + `lib/server/storage-admin.ts` |
 | Product fuzzy match | `lib/utils/match-owned-product.ts` |
 | Want research domain | `lib/server/resale/want-research.ts` |
 | Live listing write | `lib/server/resale/record-live-listing.ts` |

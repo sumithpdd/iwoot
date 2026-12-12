@@ -36,6 +36,7 @@ lib/server/ai/*         ← shared chat/MCP tool handlers
 3. **One tool surface** — `createInventoryToolHandlers` in `lib/server/ai/inventory-tool-handlers.ts`; thin wrappers in `inventory-tools.ts` (Gemini) and `iwoot-mcp-server.ts` (MCP).
 4. **Validators are authoritative** — Zod in dialogs is UX only; `lib/validators/*` on PATCH/POST is the gate (including `buyingStage`, `disposition`, research arrays).
 5. **Shared URL helpers** — `lib/utils/http-url.ts` only; do not copy `isValidUrl`.
+6. **Unit tests** — Vitest under `tests/` (`docs/TESTING.md`). Mock repositories; never hit live Firebase from unit tests.
 
 ## Data: inventory vs sell-compare reference
 
@@ -112,8 +113,12 @@ Do not copy `isValidUrl` into each validator.
 
 ## Related docs
 
+- `AGENTS.md` — rules every agent must follow
+- `.cursor/skills/*` — platform-layers, api-contract, model-calls, security-privacy, add-feature
+- `docs/API.md` — HTTP product contract
 - `docs/DEVELOPER_GUIDE.md` — file map
 - `docs/QUICK_REFERENCE.md` — service call snippets
 - `docs/MCP.md` — Claude / ChatGPT connector
-- `docs/FIRESTORE_RULES.md` — rules
+- `docs/FIRESTORE_RULES.md` — deny-all client rules
 - `docs/SELLING_AND_COMPARE.md` — compare pages
+- `docs/TESTING.md` — Vitest under `tests/`

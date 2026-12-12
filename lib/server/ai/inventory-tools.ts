@@ -14,6 +14,43 @@ const BUYING_STAGE_ENUM = [
   "cancelled",
 ] as const
 
+const OWNERSHIP_ENUM = [
+  "researching",
+  "shortlisted",
+  "ordered",
+  "dispatched",
+  "delivered",
+  "owned",
+  "return_pending",
+  "returned",
+  "trade_in_pending",
+  "traded_in",
+  "sold",
+  "archived",
+] as const
+
+const RELATION_ENUM = [
+  "accessory_for",
+  "compatible_with",
+  "part_of_bundle",
+  "replacement_for",
+  "replaced_by",
+  "trade_in_for",
+] as const
+
+const MEDIA_CATEGORY_ENUM = [
+  "product_photo",
+  "packaging",
+  "serial_label",
+  "receipt",
+  "invoice",
+  "warranty",
+  "contract",
+  "condition_evidence",
+  "resale_photo",
+  "other",
+] as const
+
 /** Gemini chat tools — thin Zod/AI SDK wrappers over shared handlers. */
 export function buildInventoryChatTools(uid: string) {
   const h = createInventoryToolHandlers(uid)
@@ -32,6 +69,50 @@ export function buildInventoryChatTools(uid: string) {
       description: "Fetch one product by Firestore document id (must belong to the user).",
       inputSchema: z.object({ productId: z.string() }),
       execute: async (args) => h.get_product(args),
+    }),
+
+    search_products: tool({
+      description:
+        "Search inventory by name/brand/model/SKU/category/order ref/ownership status.",
+      inputSchema: z.object({
+        query: z.string().optional(),
+        type: z.enum(["all", "want", "have"]).optional(),
+        ownershipStatus: z.enum(OWNERSHIP_ENUM).optional(),
+        brand: z.string().optional(),
+        category: z.string().optional(),
+        includeArchived: z.boolean().optional(),
+        limit: z.number().int().positive().max(100).optional(),
+      }),
+      execute: async (args) => h.search_products(args),
+    }),
+
+    get_product_details: tool({
+      description:
+        "Complete product info including media/documents/relationships. detailed=true for full payload.",
+      inputSchema: z.object({
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        detailed: z.boolean().optional(),
+      }),
+      execute: async (args) => h.get_product_details(args),
+    }),
+
+    get_related_products: tool({
+      description: "Accessories / replacements / bundle links for a product.",
+      inputSchema: z.object({
+        productId: z.string().optional(),
+        query: z.string().optional(),
+      }),
+      execute: async (args) => h.get_related_products(args),
+    }),
+
+    list_product_media: tool({
+      description: "List product images and private documents.",
+      inputSchema: z.object({
+        productId: z.string().optional(),
+        query: z.string().optional(),
+      }),
+      execute: async (args) => h.list_product_media(args),
     }),
 
     get_sell_compare: tool({
@@ -156,12 +237,13 @@ export function buildInventoryChatTools(uid: string) {
 
     create_have_product: tool({
       description:
-        "Create an owned (I have) product without a prior want. Omit unknown fields. priceBought is required.",
+        "Create an owned (I have) product without a prior want. Omit unknown fields. priceBought required unless priceBoughtUnknown:true (e.g. contract handset).",
       inputSchema: z.object({
         name: z.string(),
         brand: z.string(),
         website: z.string().url(),
-        priceBought: z.number().positive(),
+        priceBought: z.number().nonnegative().optional(),
+        priceBoughtUnknown: z.boolean().optional(),
         originalPrice: z.number().positive().optional(),
         date: z.string().optional(),
         model: z.string().optional(),
@@ -176,6 +258,11 @@ export function buildInventoryChatTools(uid: string) {
         warrantyExpiry: z.string().optional(),
         ensureBrand: z.boolean().optional(),
         imageUrls: z.array(z.string()).optional(),
+        ownershipStatus: z.enum(OWNERSHIP_ENUM).optional(),
+        orderReference: z.string().optional(),
+        purchaseUrl: z.string().url().optional(),
+        retailer: z.string().optional(),
+        tags: z.array(z.string()).optional(),
         rejectDuplicate: z.boolean().optional(),
       }),
       execute: async (args) => h.create_have_product(args),
@@ -207,9 +294,93 @@ export function buildInventoryChatTools(uid: string) {
         disposition: z
           .enum(["kept", "selling", "sold", "gifted", "recycled"])
           .optional(),
+        ownershipStatus: z.enum(OWNERSHIP_ENUM).optional(),
+        orderReference: z.string().optional(),
+        purchaseUrl: z.string().url().optional(),
+        retailer: z.string().optional(),
+        tags: z.array(z.string()).optional(),
         imageUrls: z.array(z.string()).optional(),
       }),
       execute: async (args) => h.update_have_product(args),
+    }),
+
+    update_product: tool({
+      description:
+        "Partial update any product. Omit fields you do not want to change. Use clearFields to wipe.",
+      inputSchema: z.object({
+        productId: z.string().optional(),
+        matchQuery: z.string().optional(),
+        name: z.string().optional(),
+        brand: z.string().optional(),
+        website: z.string().url().optional(),
+        priceBought: z.number().positive().optional(),
+        originalPrice: z.number().positive().optional(),
+        date: z.string().optional(),
+        model: z.string().optional(),
+        sku: z.string().optional(),
+        color: z.string().optional(),
+        category: z.string().optional(),
+        condition: z.string().optional(),
+        notes: z.string().optional(),
+        description: z.string().optional(),
+        purchaseLocation: z.string().optional(),
+        serialNumber: z.string().optional(),
+        ownershipStatus: z.enum(OWNERSHIP_ENUM).optional(),
+        orderReference: z.string().optional(),
+        purchaseUrl: z.string().url().optional(),
+        retailer: z.string().optional(),
+        tags: z.array(z.string()).optional(),
+        clearFields: z.array(z.string()).optional(),
+      }),
+      execute: async (args) => h.update_product(args),
+    }),
+
+    upsert_product: tool({
+      description: "Create or update a have product (productId / matchQuery / duplicate detection).",
+      inputSchema: z.object({
+        productId: z.string().optional(),
+        matchQuery: z.string().optional(),
+        type: z.enum(["have", "want"]).optional(),
+        name: z.string().optional(),
+        brand: z.string().optional(),
+        website: z.string().url().optional(),
+        priceBought: z.number().positive().optional(),
+        originalPrice: z.number().positive().optional(),
+        date: z.string().optional(),
+        model: z.string().optional(),
+        sku: z.string().optional(),
+        color: z.string().optional(),
+        category: z.string().optional(),
+        condition: z.string().optional(),
+        notes: z.string().optional(),
+        description: z.string().optional(),
+        purchaseLocation: z.string().optional(),
+        serialNumber: z.string().optional(),
+        rejectDuplicate: z.boolean().optional(),
+      }),
+      execute: async (args) => h.upsert_product(args),
+    }),
+
+    archive_product: tool({
+      description: "Soft-archive or unarchive a product.",
+      inputSchema: z.object({
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        archived: z.boolean().optional(),
+      }),
+      execute: async (args) => h.archive_product(args),
+    }),
+
+    link_products: tool({
+      description: "Relate products (accessory_for, trade_in_for, etc).",
+      inputSchema: z.object({
+        fromProductId: z.string(),
+        toProductId: z.string(),
+        relation: z.enum(RELATION_ENUM),
+        notes: z.string().optional(),
+        bidirectional: z.boolean().optional(),
+      }),
+      execute: async (args) => h.link_products(args),
     }),
 
     list_brands: tool({
@@ -249,8 +420,109 @@ export function buildInventoryChatTools(uid: string) {
         query: z.string(),
         imageUrls: z.array(z.string()).min(1),
         tags: z.array(z.string()).optional(),
+        mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
+        description: z.string().optional(),
+        visibility: z.enum(["private", "public"]).optional(),
+        setPrimary: z.boolean().optional(),
+        source: z.string().optional(),
       }),
       execute: async (args) => h.attach_product_images(args),
+    }),
+
+    upload_product_image: tool({
+      description:
+        "Upload product photo from URL / data URL / base64. Private by default.",
+      inputSchema: z.object({
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        imageUrl: z.string().optional(),
+        imageUrls: z.array(z.string()).optional(),
+        base64: z.string().optional(),
+        mimeType: z.string().optional(),
+        tags: z.array(z.string()).optional(),
+        mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
+        description: z.string().optional(),
+        visibility: z.enum(["private", "public"]).optional(),
+        setPrimary: z.boolean().optional(),
+        source: z.string().optional(),
+      }),
+      execute: async (args) => h.upload_product_image(args),
+    }),
+
+    upload_product_document: tool({
+      description: "Attach private receipt/invoice/warranty/contract (image or PDF).",
+      inputSchema: z.object({
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        fileUrl: z.string().optional(),
+        base64: z.string().optional(),
+        mimeType: z.string().optional(),
+        fileName: z.string().optional(),
+        mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
+        description: z.string().optional(),
+        source: z.string().optional(),
+      }),
+      execute: async (args) => h.upload_product_document(args),
+    }),
+
+    update_product_media: tool({
+      description: "Update media metadata (category, visibility, tags, description).",
+      inputSchema: z.object({
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        mediaId: z.string(),
+        description: z.string().optional(),
+        tags: z.array(z.string()).optional(),
+        mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
+        visibility: z.enum(["private", "public"]).optional(),
+      }),
+      execute: async (args) => h.update_product_media(args),
+    }),
+
+    set_primary_product_image: tool({
+      description: "Set the primary product photo.",
+      inputSchema: z.object({
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        mediaId: z.string(),
+      }),
+      execute: async (args) => h.set_primary_product_image(args),
+    }),
+
+    remove_product_media: tool({
+      description: "Remove a product image or document.",
+      inputSchema: z.object({
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        mediaId: z.string(),
+        deleteStorageObject: z.boolean().optional(),
+      }),
+      execute: async (args) => h.remove_product_media(args),
+    }),
+
+    create_media_upload_session: tool({
+      description:
+        "Signed upload URL workflow when binary cannot be sent via tools. PUT then finalize_media_upload.",
+      inputSchema: z.object({
+        productId: z.string(),
+        fileName: z.string(),
+        contentType: z.string(),
+        kind: z.enum(["image", "document"]).optional(),
+        mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
+      }),
+      execute: async (args) => h.create_media_upload_session(args),
+    }),
+
+    finalize_media_upload: tool({
+      description: "Associate a completed signed upload with the product.",
+      inputSchema: z.object({
+        uploadSessionId: z.string(),
+        description: z.string().optional(),
+        tags: z.array(z.string()).optional(),
+        setPrimary: z.boolean().optional(),
+        asDocument: z.boolean().optional(),
+      }),
+      execute: async (args) => h.finalize_media_upload(args),
     }),
 
     add_research_visit: tool({

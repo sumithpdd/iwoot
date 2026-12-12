@@ -76,11 +76,14 @@ Per-user Admin writes after token verify; Storage under `users/{uid}/…`; docum
 ## Deliverables checklist
 
 - [x] Phase 1 sanitize + `create_have_product` / `update_have_product`  
+- [x] P0 MCP: search / partial update / upsert / archive / details  
+- [x] P0 media: upload image+document, list/update/primary/remove, signed upload session  
+- [x] P1 relationships: `link_products` / `get_related_products`  
 - [ ] Schema migrations (dry-run)  
-- [ ] Document library  
+- [ ] Document library (standalone `documents` collection)  
 - [ ] Warranty dashboard  
-- [ ] Trade-in entity  
-- [ ] Full MCP tool surface  
+- [ ] Trade-in entity + contract finance fields  
+- [ ] Purchase transaction / order-level discounts  
 - [ ] UI dashboards  
 - [ ] Sonos reconciliation report + apply  
-- [ ] Docs updated end-to-end  
+- [x] Docs updated for P0 MCP surface  

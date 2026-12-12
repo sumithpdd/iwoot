@@ -35,6 +35,10 @@ Firestore writes: never pass `undefined` — use `stripUndefinedDeep` / `pickDef
 
 Product `brand` + optional `brandId`; have `purchaseLocation` + optional `storeId`. Display strings plus optional profile links. Do not “normalize away” the strings.
 
+## Testing
+
+Vitest unit tests live under `tests/` (`docs/TESTING.md`). Fixtures in `tests/fixtures/`. Mock repositories — never hit live Firebase from unit tests. Keep one tool surface and one `matchOwnedProduct` under test. Do not colocate `*.test.ts` under `lib/`.
+
 ## Do not add
 
 - `/api/seed/*` or UI seed-demo buttons
@@ -48,3 +52,5 @@ Product `brand` + optional `brandId`; have `purchaseLocation` + optional `storeI
 Zod in dialogs for UX. `lib/validators` on the API is the source of truth.
 
 Full write-up: `docs/ARCHITECTURE.md`. Skill `iwoot-resale-mcp` for want/have + MCP.
+
+Agent entrypoint: repo-root `AGENTS.md`. Cursor skills for layers/API/model/security: `.cursor/skills/`.

@@ -1,10 +1,74 @@
-import type { ProductImageEntry } from "@/lib/types/product"
+import type {
+  ProductImageEntry,
+  ProductMediaCategory,
+  ProductMediaVisibility,
+} from "@/lib/types/product"
 
 const MAX_TAGS_PER_IMAGE = 20
 const MAX_TAG_LENGTH = 50
 
+const MEDIA_CATEGORIES = new Set<ProductMediaCategory>([
+  "product_photo",
+  "packaging",
+  "serial_label",
+  "receipt",
+  "invoice",
+  "warranty",
+  "contract",
+  "condition_evidence",
+  "resale_photo",
+  "other",
+])
+
+function optionalString(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined
+  const t = v.trim()
+  return t || undefined
+}
+
+function optionalNumber(v: unknown): number | undefined {
+  return typeof v === "number" && Number.isFinite(v) ? v : undefined
+}
+
+function optionalBool(v: unknown): boolean | undefined {
+  return typeof v === "boolean" ? v : undefined
+}
+
+function copyMediaMeta(
+  from: Record<string, unknown>,
+  to: ProductImageEntry
+): void {
+  const id = optionalString(from.id)
+  if (id) to.id = id
+  const cat = optionalString(from.mediaCategory)
+  if (cat && MEDIA_CATEGORIES.has(cat as ProductMediaCategory)) {
+    to.mediaCategory = cat as ProductMediaCategory
+  }
+  const description = optionalString(from.description)
+  if (description) to.description = description
+  const isPrimary = optionalBool(from.isPrimary)
+  if (isPrimary !== undefined) to.isPrimary = isPrimary
+  const mimeType = optionalString(from.mimeType)
+  if (mimeType) to.mimeType = mimeType
+  const originalName = optionalString(from.originalName)
+  if (originalName) to.originalName = originalName
+  const uploadedAt = optionalString(from.uploadedAt)
+  if (uploadedAt) to.uploadedAt = uploadedAt
+  const visibility = optionalString(from.visibility)
+  if (visibility === "private" || visibility === "public") {
+    to.visibility = visibility as ProductMediaVisibility
+  }
+  const source = optionalString(from.source)
+  if (source) to.source = source
+  const checksum = optionalString(from.checksum)
+  if (checksum) to.checksum = checksum
+  const sizeBytes = optionalNumber(from.sizeBytes)
+  if (sizeBytes !== undefined) to.sizeBytes = sizeBytes
+}
+
 /**
  * Normalizes legacy `string[]` or mixed API payloads into `{ url, tags? }[]`.
+ * Preserves media metadata (id, category, checksum, …) when present.
  */
 export function normalizeProductImages(raw: unknown): ProductImageEntry[] {
   if (!Array.isArray(raw)) return []
@@ -16,10 +80,11 @@ export function normalizeProductImages(raw: unknown): ProductImageEntry[] {
       continue
     }
     if (item && typeof item === "object" && "url" in item) {
-      const url = String((item as { url: unknown }).url || "").trim()
+      const obj = item as Record<string, unknown>
+      const url = String(obj.url || "").trim()
       if (!url) continue
       let tags: string[] | undefined
-      const rawTags = (item as { tags?: unknown }).tags
+      const rawTags = obj.tags
       if (Array.isArray(rawTags)) {
         const cleaned = rawTags
           .map((t) => (typeof t === "string" ? t.trim() : ""))
@@ -28,19 +93,27 @@ export function normalizeProductImages(raw: unknown): ProductImageEntry[] {
           .map((t) => t.slice(0, MAX_TAG_LENGTH))
         if (cleaned.length) tags = [...new Set(cleaned)]
       }
-      out.push(tags?.length ? { url, tags } : { url, tags: [] })
+      const entry: ProductImageEntry = tags?.length
+        ? { url, tags }
+        : { url, tags: [] }
+      copyMediaMeta(obj, entry)
+      out.push(entry)
     }
   }
   return out
 }
 
-/** Drop empty tag arrays for smaller Firestore payloads */
+/** Drop empty tag arrays for smaller Firestore payloads; keep media metadata. */
 export function compactImageEntries(
   entries: ProductImageEntry[]
 ): ProductImageEntry[] {
   return entries.map((e) => {
     const tags = e.tags?.filter((t) => t.trim().length > 0)
-    return tags?.length ? { url: e.url, tags } : { url: e.url }
+    const out: ProductImageEntry = tags?.length
+      ? { url: e.url, tags }
+      : { url: e.url }
+    copyMediaMeta(e as unknown as Record<string, unknown>, out)
+    return out
   })
 }
 
@@ -49,14 +122,21 @@ export function sanitizeImageEntriesForSave(
 ): ProductImageEntry[] | undefined {
   const compact = compactImageEntries(
     entries
-      .map((e) => ({
-        url: e.url.trim(),
-        tags: (e.tags || [])
+      .map((e) => {
+        const url = e.url.trim()
+        if (!url) return null
+        const tags = (e.tags || [])
           .map((t) => t.trim().slice(0, MAX_TAG_LENGTH))
           .filter(Boolean)
-          .slice(0, MAX_TAGS_PER_IMAGE),
-      }))
-      .filter((e) => e.url.length > 0)
+          .slice(0, MAX_TAGS_PER_IMAGE)
+        const entry: ProductImageEntry = {
+          url,
+          tags: tags.length ? [...new Set(tags)] : [],
+        }
+        copyMediaMeta(e as unknown as Record<string, unknown>, entry)
+        return entry
+      })
+      .filter((e): e is ProductImageEntry => e !== null)
   )
   return compact.length ? compact : undefined
 }

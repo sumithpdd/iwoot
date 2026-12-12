@@ -17,41 +17,36 @@
    - ✅ User ID validation in all operations
 
 3. **Database Security**
-   - ✅ Firestore security rules enforce access control
-   - ✅ Users can only access their own data
-   - ✅ All operations require authentication
-   - ✅ Input validation before database operations
+   - ✅ Firestore client rules: **deny all** (Admin SDK after API auth)
+   - ✅ Owner checks in API/repositories via verified uid
+   - ✅ Input validation on API (`lib/validators`)
 
 4. **Storage Security**
-   - ✅ Firebase Storage rules enforce access control
-   - ✅ File size limits (5MB)
-   - ✅ File type validation (images only)
-   - ✅ User-scoped file organization
+   - ✅ Storage client rules: **deny all**; uploads via `/api/storage/upload`
+   - ✅ File size/type checks in `storage-admin`
+   - ✅ User-scoped paths `users/{uid}/products/{productId}/…`
 
 5. **Input Validation**
-   - ✅ Service layer validation
+   - ✅ Service + API validators
    - ✅ Form validation (Zod schemas)
-   - ✅ URL validation
-   - ✅ Price validation (positive numbers)
+   - ✅ URL validation (`lib/utils/http-url.ts`)
+
+6. **HTTP headers**
+   - ✅ nosniff, DENY framing, strict-origin-when-cross-origin referrer, camera/mic/geo disabled (`next.config.js`)
 
 ### ⚠️ Security Considerations
 
-1. **Client-Side API Keys**
-   - **Status**: Expected behavior for Firebase client SDK
-   - **Risk**: Low (Firebase API keys are public by design)
-   - **Mitigation**: Security rules enforce access control
-   - **Note**: API keys are not secrets; security rules are the protection
+1. **Client-Side Firebase web config**
+   - **Status**: Expected for Auth (`NEXT_PUBLIC_FIREBASE_*`)
+   - **Risk**: Low (not the Gemini/service-account secrets)
+   - **Mitigation**: Deny-all data rules + API Bearer verify
 
-2. **No Server-Side Validation**
-   - **Status**: All validation is client-side
-   - **Risk**: Medium (users could bypass client validation)
-   - **Mitigation**: Firestore security rules provide server-side validation
-   - **Recommendation**: Add server-side validation for critical operations
+2. **Deploy deny-all rules**
+   - Publish `firestore.rules` / `storage.rules` from this repo
+   - Prove unauthenticated access fails (`docs/FIRESTORE_RULES.md`)
 
 3. **Image Upload**
-   - **Status**: File validation on client and storage rules
-   - **Risk**: Low (storage rules enforce size/type limits)
-   - **Mitigation**: 5MB limit, image type only, user-scoped storage
+   - Multipart through API + Admin SDK; private docs stay private by media category
 
 ## Security Best Practices
 
@@ -72,12 +67,13 @@ const apiKey = "AIzaSy..."
 ### 2. Authentication
 
 **✅ DO:**
-- Always check `user` before operations
-- Validate `userId` matches authenticated user
-- Use Firestore security rules
+- Always check Firebase ID token (or MCP token) on the server
+- Ignore client-supplied `userId`; use verified uid
+- Keep Firestore/Storage client access denied
 
 **❌ DON'T:**
 - Trust client-side user ID
+- Call Firestore/Storage from the browser SDK for inventory data
 - Skip authentication checks
 - Allow anonymous access
 

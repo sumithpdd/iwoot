@@ -1,9 +1,11 @@
-import { randomUUID } from "crypto"
+import "server-only"
+import { createHash, randomUUID } from "crypto"
 import { getAdminBucket } from "@/lib/server/firebase-admin"
 import { safeStorageId } from "@/lib/utils/client-entity-id"
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const MAX_PDF_BYTES = 10 * 1024 * 1024
+const SIGNED_UPLOAD_TTL_MS = 15 * 60 * 1000
 
 export type UserAssetKind = "images" | "receipts"
 
@@ -129,6 +131,88 @@ export async function deleteImageByUrl(imageUrl: string): Promise<void> {
   const decodedPath = storagePathFromDownloadUrl(imageUrl)
   const bucket = getAdminBucket()
   await bucket.file(decodedPath).delete({ ignoreNotFound: true })
+}
+
+/**
+ * Short-lived V4 signed URL for clients that cannot send binary through MCP.
+ * Caller must PUT raw bytes with the same Content-Type, then finalizeSignedUpload.
+ */
+export async function createSignedUploadUrl(params: {
+  userId: string
+  productId: string
+  kind: UserAssetKind
+  originalName: string
+  contentType: string
+}): Promise<{ uploadUrl: string; storagePath: string; expiresAt: string }> {
+  const contentType = params.contentType.trim() || "application/octet-stream"
+  // Size checked on finalize; type allowed for images/receipts
+  if (params.kind === "images" && !contentType.startsWith("image/")) {
+    throw new Error("File must be an image")
+  }
+  if (
+    params.kind === "receipts" &&
+    !contentType.startsWith("image/") &&
+    contentType !== "application/pdf"
+  ) {
+    throw new Error("Receipt file must be an image or PDF")
+  }
+
+  const storagePath = objectPath({
+    userId: params.userId,
+    kind: params.kind,
+    originalName: params.originalName,
+    productId: params.productId,
+  })
+  const bucket = getAdminBucket()
+  const file = bucket.file(storagePath)
+  const expires = Date.now() + SIGNED_UPLOAD_TTL_MS
+  const [uploadUrl] = await file.getSignedUrl({
+    version: "v4",
+    action: "write",
+    expires,
+    contentType,
+  })
+  return {
+    uploadUrl,
+    storagePath,
+    expiresAt: new Date(expires).toISOString(),
+  }
+}
+
+/** After client PUT to signed URL: verify object, attach download token, return public URL. */
+export async function finalizeSignedUpload(params: {
+  storagePath: string
+  userId: string
+  contentType: string
+}): Promise<{ url: string; checksum: string; sizeBytes: number }> {
+  if (!storagePathOwnedByUser(params.storagePath, params.userId)) {
+    throw new Error("Storage path does not belong to user")
+  }
+  const bucket = getAdminBucket()
+  const file = bucket.file(params.storagePath)
+  const [exists] = await file.exists()
+  if (!exists) {
+    throw new Error("Upload not found — PUT the file to the signed URL first")
+  }
+  const [buffer] = await file.download()
+  const kind: UserAssetKind = params.storagePath.includes("/receipts/")
+    ? "receipts"
+    : "images"
+  assertAllowedFile(params.contentType, buffer, kind)
+
+  const downloadToken = randomUUID()
+  await file.setMetadata({
+    contentType: params.contentType,
+    metadata: {
+      firebaseStorageDownloadTokens: downloadToken,
+    },
+  })
+
+  return {
+    url: publicDownloadUrl(bucket.name, params.storagePath, downloadToken),
+    checksum: createHash("sha256").update(buffer).digest("hex"),
+    sizeBytes: buffer.length,
+  }
 }
 
 function extFromContentType(contentType: string | undefined, fallbackUrl: string): string {

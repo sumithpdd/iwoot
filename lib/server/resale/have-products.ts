@@ -8,7 +8,11 @@ import {
   listProductsByUser,
   updateProductDoc,
 } from "@/lib/server/repositories/products.repository"
-import type { HaveProduct, ListingStatus } from "@/lib/types/product"
+import type {
+  HaveProduct,
+  ListingStatus,
+  OwnershipStatus,
+} from "@/lib/types/product"
 import type { HaveDisposition } from "@/lib/types/want-research"
 import { isAbsoluteUrl } from "@/lib/utils/http-url"
 import { matchOwnedProduct } from "@/lib/utils/match-owned-product"
@@ -22,6 +26,20 @@ const DISPOSITION = new Set<HaveDisposition>([
   "gifted",
   "recycled",
 ])
+const OWNERSHIP = new Set<OwnershipStatus>([
+  "researching",
+  "shortlisted",
+  "ordered",
+  "dispatched",
+  "delivered",
+  "owned",
+  "return_pending",
+  "returned",
+  "trade_in_pending",
+  "traded_in",
+  "sold",
+  "archived",
+])
 
 export type UpsertHaveProductInput = {
   productId?: string
@@ -30,8 +48,10 @@ export type UpsertHaveProductInput = {
   name?: string
   brand?: string
   website?: string
-  /** Actual purchase price (required on create) */
+  /** Actual purchase price (required on create unless priceBoughtUnknown) */
   priceBought?: number
+  /** When true, create without inventing a handset price (stores priceBought=0) */
+  priceBoughtUnknown?: boolean
   originalPrice?: number
   /** Purchase / ownership date (ISO date). Distinct from createdAt. */
   date?: string
@@ -57,6 +77,11 @@ export type UpsertHaveProductInput = {
   soldWhere?: string
   specifications?: Record<string, string>
   imageUrls?: string[]
+  ownershipStatus?: OwnershipStatus
+  orderReference?: string
+  purchaseUrl?: string
+  retailer?: string
+  tags?: string[]
   /** When true (default), refuse create if a near-duplicate have exists */
   rejectDuplicate?: boolean
 }
@@ -88,11 +113,15 @@ export async function upsertHaveProduct(
   if (input.disposition && !DISPOSITION.has(input.disposition)) {
     return { ok: false, error: "invalid disposition" }
   }
+  if (input.ownershipStatus && !OWNERSHIP.has(input.ownershipStatus)) {
+    return { ok: false, error: "invalid ownershipStatus" }
+  }
   if (input.website !== undefined && input.website !== "" && !isAbsoluteUrl(input.website)) {
     return { ok: false, error: "website must be a valid URL" }
   }
   if (
     input.priceBought !== undefined &&
+    !input.priceBoughtUnknown &&
     (!Number.isFinite(input.priceBought) || input.priceBought <= 0)
   ) {
     return { ok: false, error: "priceBought must be greater than 0" }
@@ -138,6 +167,7 @@ export async function upsertHaveProduct(
       brand: input.brand?.trim(),
       website: input.website?.trim(),
       priceBought: input.priceBought,
+      priceBoughtUnknown: input.priceBoughtUnknown,
       originalPrice: input.originalPrice,
       date: input.date !== undefined ? normalizeDate(input.date) : undefined,
       model: input.model,
@@ -159,6 +189,11 @@ export async function upsertHaveProduct(
       soldAt: input.soldAt,
       soldWhere: input.soldWhere,
       specifications: input.specifications,
+      ownershipStatus: input.ownershipStatus,
+      orderReference: input.orderReference,
+      purchaseUrl: input.purchaseUrl,
+      retailer: input.retailer,
+      tags: input.tags,
     })
 
     if (Object.keys(patch).length === 0 && !input.imageUrls?.length) {
@@ -196,8 +231,16 @@ export async function upsertHaveProduct(
   if (!input.website?.trim() || !isAbsoluteUrl(input.website)) {
     return { ok: false, error: "website must be a valid URL to create" }
   }
-  if (input.priceBought === undefined || input.priceBought <= 0) {
-    return { ok: false, error: "priceBought must be greater than 0 to create" }
+  const priceUnknown = input.priceBoughtUnknown === true
+  if (
+    !priceUnknown &&
+    (input.priceBought === undefined || input.priceBought <= 0)
+  ) {
+    return {
+      ok: false,
+      error:
+        "priceBought must be greater than 0 to create (or pass priceBoughtUnknown:true)",
+    }
   }
 
   const brandName = input.brand.trim()
@@ -216,10 +259,13 @@ export async function upsertHaveProduct(
     }
   }
 
+  const priceBought = priceUnknown ? 0 : (input.priceBought as number)
   const originalPrice =
     input.originalPrice !== undefined && input.originalPrice > 0
       ? input.originalPrice
-      : input.priceBought
+      : priceBought > 0
+        ? priceBought
+        : 0
 
   const doc = pickDefined({
     type: "have" as const,
@@ -227,7 +273,8 @@ export async function upsertHaveProduct(
     brand: brandName,
     website: input.website.trim(),
     originalPrice,
-    priceBought: input.priceBought,
+    priceBought,
+    priceBoughtUnknown: priceUnknown || undefined,
     date: normalizeDate(input.date),
     userId: uid,
     model: input.model,
@@ -249,6 +296,11 @@ export async function upsertHaveProduct(
     soldAt: input.soldAt,
     soldWhere: input.soldWhere,
     specifications: input.specifications,
+    ownershipStatus: input.ownershipStatus || "owned",
+    orderReference: input.orderReference,
+    purchaseUrl: input.purchaseUrl,
+    retailer: input.retailer,
+    tags: input.tags,
   })
 
   const id = await createProductDoc(

@@ -6,7 +6,12 @@ import {
   badRequest,
 } from "@/lib/server/require-auth"
 import { gatherCatalogHints } from "@/lib/catalog/gather-catalog-hints"
-import { getGeminiModelId } from "@/lib/server/gemini-model"
+import {
+  getGeminiModelId,
+  hasGeminiApiKey,
+} from "@/lib/server/gemini-model"
+import { buildProductAssistPrompt } from "@/lib/server/ai/product-assist-prompt"
+import { DEMO_PRODUCT_ASSIST_FIELDS } from "@/lib/server/ai/demo-fixtures"
 
 export const runtime = "nodejs"
 
@@ -65,44 +70,45 @@ export async function POST(request: Request) {
   if (!prompt) {
     return badRequest("prompt is required")
   }
+  if (prompt.length > 4000) {
+    return badRequest("prompt too long")
+  }
 
   const productType = body.productType === "have" ? "have" : "want"
   const field = typeof body.field === "string" ? body.field : ""
   const current = body.currentValues ?? {}
   const grounding = pickGrounding(current)
 
-  const { summaryForPrompt } = await gatherCatalogHints(current)
+  if (!hasGeminiApiKey()) {
+    return Response.json({
+      ...DEMO_PRODUCT_ASSIST_FIELDS,
+      demo: true,
+      usage: { promptTokens: 0, completionTokens: 0, totalTokens: 0 },
+      estimatedCostUsd: 0,
+    })
+  }
 
+  const { summaryForPrompt } = await gatherCatalogHints(current)
   const modelId = getGeminiModelId()
 
   try {
-    const { text } = await generateText({
+    const { text, usage } = await generateText({
       model: google(modelId),
-      prompt: `You help fill out a personal product tracker form (IWOOT).
+      prompt: buildProductAssistPrompt({
+        productType,
+        field,
+        groundingJson: JSON.stringify(grounding, null, 2),
+        catalogueSummary: summaryForPrompt,
+        userPrompt: prompt,
+      }),
+    })
 
-Product list type: "${productType}"
-- "want" = wishlist / price tracking
-- "have" = items already owned
-
-## Ground truth (must stay consistent — do NOT invent a different product)
-These fields are already on the form. Use **name, brand, model, and SKU/part number** as the primary identity. Every suggestion must describe THIS product (or this exact product line). If the user instruction conflicts with these identifiers, prefer the identifiers and treat the instruction as extra context only.
-${JSON.stringify(grounding, null, 2)}
-
-## Optional focus field
-The user opened assist from field: "${field || "none"}". If set, prioritise improving that field while still filling other gaps when helpful.
-
-## External catalogue hints (auto-fetched — verify, may be incomplete or wrong locale)
-Sources may include **UPCitemdb** (consumer goods / barcode) and **Open Food Facts** (food & packaged goods with barcode). Cross-check against name/brand/model/SKU. Do not copy a wrong category if the product is clearly not food.
-${summaryForPrompt}
-
-## User instruction (plain language)
-${prompt}
-
-## Response format
-Respond with ONLY valid JSON (no markdown code fences). Shape:
-{"fields":{"name":"string optional","brand":"string optional","website":"string optional URL","originalPrice":number,"description":"string optional","category":"string optional","model":"string optional","sku":"string optional","color":"string optional","size":"string optional","notes":"string optional","targetPrice":number,"currentPrice":number,"priceBought":number,"purchaseLocation":"string","condition":"string","listingPlatforms":["string marketplace names"]}}
-
-Include only keys you can support with evidence from ground truth, catalogue hints, or the user instruction. Omit unknown keys. For **description**, weave together name, brand, model, SKU, category, and catalogue text when relevant. Use a plausible retail **website** URL only when reasonably certain. For **listingPlatforms**, only when productType is "have" and the user asks about resale — use a short array of marketplace names (e.g. Gumtree, eBay).`,
+    console.info("[product-assist] usage", {
+      uid,
+      modelId,
+      inputTokens: usage?.inputTokens,
+      outputTokens: usage?.outputTokens,
+      totalTokens: usage?.totalTokens,
     })
 
     const cleaned = text
@@ -114,9 +120,17 @@ Include only keys you can support with evidence from ground truth, catalogue hin
     const fields =
       parsed.fields && typeof parsed.fields === "object" ? parsed.fields : {}
 
-    return Response.json({ fields })
+    return Response.json({
+      fields,
+      usage: {
+        inputTokens: usage?.inputTokens ?? 0,
+        outputTokens: usage?.outputTokens ?? 0,
+        totalTokens: usage?.totalTokens ?? 0,
+      },
+    })
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Generation failed"
+    console.warn("[product-assist] failed", { uid, modelId, error: msg })
     return badRequest(msg)
   }
 }

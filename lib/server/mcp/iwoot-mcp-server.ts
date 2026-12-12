@@ -52,8 +52,45 @@ export function createIwootMcpServer(
   const h = createInventoryToolHandlers(uid)
   const server = new McpServer({
     name: "iwoot",
-    version: "0.2.0",
+    version: "0.3.0",
   })
+
+  const OWNERSHIP_ENUM = [
+    "researching",
+    "shortlisted",
+    "ordered",
+    "dispatched",
+    "delivered",
+    "owned",
+    "return_pending",
+    "returned",
+    "trade_in_pending",
+    "traded_in",
+    "sold",
+    "archived",
+  ] as const
+
+  const RELATION_ENUM = [
+    "accessory_for",
+    "compatible_with",
+    "part_of_bundle",
+    "replacement_for",
+    "replaced_by",
+    "trade_in_for",
+  ] as const
+
+  const MEDIA_CATEGORY_ENUM = [
+    "product_photo",
+    "packaging",
+    "serial_label",
+    "receipt",
+    "invoice",
+    "warranty",
+    "contract",
+    "condition_evidence",
+    "resale_photo",
+    "other",
+  ] as const
 
   const wrap = async (fn: () => Promise<unknown>) => {
     const data = await fn()
@@ -116,6 +153,62 @@ export function createIwootMcpServer(
     "list_brands",
     { description: "List brand profiles.", inputSchema: {} },
     async () => wrap(() => h.list_brands())
+  )
+
+  server.registerTool(
+    "search_products",
+    {
+      description:
+        "Search inventory by name/brand/model/SKU/category/order ref/ownership. Compact results.",
+      inputSchema: {
+        query: z.string().optional(),
+        type: z.enum(["all", "want", "have"]).optional(),
+        ownershipStatus: z.enum(OWNERSHIP_ENUM).optional(),
+        brand: z.string().optional(),
+        category: z.string().optional(),
+        includeArchived: z.boolean().optional(),
+        limit: z.number().int().positive().max(100).optional(),
+      },
+    },
+    async (args) => wrap(() => h.search_products(args))
+  )
+
+  server.registerTool(
+    "get_product_details",
+    {
+      description:
+        "Full product details including media, documents, relationships. Set detailed=true for full payload.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        detailed: z.boolean().optional(),
+      },
+    },
+    async (args) => wrap(() => h.get_product_details(args))
+  )
+
+  server.registerTool(
+    "get_related_products",
+    {
+      description: "List accessories/replacements/bundle links for a product.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.get_related_products(args))
+  )
+
+  server.registerTool(
+    "list_product_media",
+    {
+      description: "List product images and documents with media metadata.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.list_product_media(args))
   )
 
   if (!canWrite) {
@@ -243,6 +336,11 @@ export function createIwootMcpServer(
     soldWhere: z.string().optional(),
     specifications: z.record(z.string(), z.string()).optional(),
     imageUrls: z.array(z.string()).optional(),
+    ownershipStatus: z.enum(OWNERSHIP_ENUM).optional(),
+    orderReference: z.string().optional(),
+    purchaseUrl: z.string().url().optional(),
+    retailer: z.string().optional(),
+    tags: z.array(z.string()).optional(),
     rejectDuplicate: z.boolean().optional(),
   }
 
@@ -250,12 +348,13 @@ export function createIwootMcpServer(
     "create_have_product",
     {
       description:
-        "Create an owned (I have) product directly — no want record required. Omit optional fields rather than inventing values. Omitted optionals are not written (avoids Firestore undefined errors).",
+        "Create an owned (I have) product directly — no want record required. Omit optional fields rather than inventing values. For unverified handset prices (e.g. mobile contract), set priceBoughtUnknown:true and omit priceBought.",
       inputSchema: {
         name: z.string(),
         brand: z.string(),
         website: z.string().url(),
-        priceBought: z.number().positive(),
+        priceBought: z.number().nonnegative().optional(),
+        priceBoughtUnknown: z.boolean().optional(),
         ...haveOptionalFields,
       },
     },
@@ -331,14 +430,231 @@ export function createIwootMcpServer(
     "attach_product_images",
     {
       description:
-        "Store product photos from direct image URLs (https image file or data:image). Gallery HTML pages will fail — extract each photo URL first.",
+        "Store product photos from direct image URLs (https image file or data:image). Gallery HTML pages will fail — extract each photo URL first. Prefer upload_product_image for category/visibility.",
       inputSchema: {
         query: z.string(),
         imageUrls: z.array(z.string()).min(1),
         tags: z.array(z.string()).optional(),
+        mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
+        description: z.string().optional(),
+        visibility: z.enum(["private", "public"]).optional(),
+        setPrimary: z.boolean().optional(),
+        source: z.string().optional(),
       },
     },
     async (args) => wrap(() => h.attach_product_images(args))
+  )
+
+  server.registerTool(
+    "update_product",
+    {
+      description:
+        "Partial update any product fields without overwriting omitted ones. Never send null unless clearing via clearFields.",
+      inputSchema: {
+        productId: z.string().optional(),
+        matchQuery: z.string().optional(),
+        name: z.string().optional(),
+        brand: z.string().optional(),
+        website: z.string().url().optional(),
+        priceBought: z.number().positive().optional(),
+        originalPrice: z.number().positive().optional(),
+        date: z.string().optional(),
+        model: z.string().optional(),
+        sku: z.string().optional(),
+        color: z.string().optional(),
+        category: z.string().optional(),
+        condition: z.string().optional(),
+        notes: z.string().optional(),
+        description: z.string().optional(),
+        purchaseLocation: z.string().optional(),
+        serialNumber: z.string().optional(),
+        ownershipStatus: z.enum(OWNERSHIP_ENUM).optional(),
+        orderReference: z.string().optional(),
+        purchaseUrl: z.string().url().optional(),
+        retailer: z.string().optional(),
+        tags: z.array(z.string()).optional(),
+        clearFields: z.array(z.string()).optional(),
+      },
+    },
+    async (args) => wrap(() => h.update_product(args))
+  )
+
+  server.registerTool(
+    "upsert_product",
+    {
+      description:
+        "Create or update a have product via productId/matchQuery (alias of upsert_have_product).",
+      inputSchema: {
+        productId: z.string().optional(),
+        matchQuery: z.string().optional(),
+        type: z.enum(["have", "want"]).optional(),
+        name: z.string().optional(),
+        brand: z.string().optional(),
+        website: z.string().url().optional(),
+        priceBought: z.number().positive().optional(),
+        originalPrice: z.number().positive().optional(),
+        date: z.string().optional(),
+        model: z.string().optional(),
+        sku: z.string().optional(),
+        color: z.string().optional(),
+        category: z.string().optional(),
+        condition: z.string().optional(),
+        notes: z.string().optional(),
+        description: z.string().optional(),
+        purchaseLocation: z.string().optional(),
+        serialNumber: z.string().optional(),
+        rejectDuplicate: z.boolean().optional(),
+      },
+    },
+    async (args) => wrap(() => h.upsert_product(args))
+  )
+
+  server.registerTool(
+    "archive_product",
+    {
+      description: "Soft-archive (or unarchive) a product.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        archived: z.boolean().optional(),
+      },
+    },
+    async (args) => wrap(() => h.archive_product(args))
+  )
+
+  server.registerTool(
+    "link_products",
+    {
+      description:
+        "Link products (accessory_for, compatible_with, part_of_bundle, replacement_for, replaced_by, trade_in_for).",
+      inputSchema: {
+        fromProductId: z.string(),
+        toProductId: z.string(),
+        relation: z.enum(RELATION_ENUM),
+        notes: z.string().optional(),
+        bidirectional: z.boolean().optional(),
+      },
+    },
+    async (args) => wrap(() => h.link_products(args))
+  )
+
+  server.registerTool(
+    "upload_product_image",
+    {
+      description:
+        "Upload product photo from https URL, data URL, or base64. Private by default. Not for gallery HTML pages.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        imageUrl: z.string().optional(),
+        imageUrls: z.array(z.string()).optional(),
+        base64: z.string().optional(),
+        mimeType: z.string().optional(),
+        tags: z.array(z.string()).optional(),
+        mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
+        description: z.string().optional(),
+        visibility: z.enum(["private", "public"]).optional(),
+        setPrimary: z.boolean().optional(),
+        source: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.upload_product_image(args))
+  )
+
+  server.registerTool(
+    "upload_product_document",
+    {
+      description:
+        "Attach receipt/invoice/warranty/contract PDF or image (always private).",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        fileUrl: z.string().optional(),
+        base64: z.string().optional(),
+        mimeType: z.string().optional(),
+        fileName: z.string().optional(),
+        mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
+        description: z.string().optional(),
+        source: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.upload_product_document(args))
+  )
+
+  server.registerTool(
+    "update_product_media",
+    {
+      description: "Update media metadata (description, tags, category, visibility).",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        mediaId: z.string(),
+        description: z.string().optional(),
+        tags: z.array(z.string()).optional(),
+        mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
+        visibility: z.enum(["private", "public"]).optional(),
+      },
+    },
+    async (args) => wrap(() => h.update_product_media(args))
+  )
+
+  server.registerTool(
+    "set_primary_product_image",
+    {
+      description: "Mark one product image as primary.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        mediaId: z.string(),
+      },
+    },
+    async (args) => wrap(() => h.set_primary_product_image(args))
+  )
+
+  server.registerTool(
+    "remove_product_media",
+    {
+      description: "Remove an image/document from a product (deletes Storage object by default).",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        mediaId: z.string(),
+        deleteStorageObject: z.boolean().optional(),
+      },
+    },
+    async (args) => wrap(() => h.remove_product_media(args))
+  )
+
+  server.registerTool(
+    "create_media_upload_session",
+    {
+      description:
+        "Start signed-upload workflow when client cannot send binary via MCP. Returns uploadUrl for PUT, then call finalize_media_upload.",
+      inputSchema: {
+        productId: z.string(),
+        fileName: z.string(),
+        contentType: z.string(),
+        kind: z.enum(["image", "document"]).optional(),
+        mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
+      },
+    },
+    async (args) => wrap(() => h.create_media_upload_session(args))
+  )
+
+  server.registerTool(
+    "finalize_media_upload",
+    {
+      description:
+        "After PUT to signed uploadUrl, associate the Storage object with the product.",
+      inputSchema: {
+        uploadSessionId: z.string(),
+        description: z.string().optional(),
+        tags: z.array(z.string()).optional(),
+        setPrimary: z.boolean().optional(),
+        asDocument: z.boolean().optional(),
+      },
+    },
+    async (args) => wrap(() => h.finalize_media_upload(args))
   )
 
   server.registerTool(

@@ -35,7 +35,26 @@ import {
   listBrands,
   upsertBrand,
 } from "@/lib/server/resale/brands"
-import { attachProductImages } from "@/lib/server/resale/product-media"
+import {
+  attachProductImages,
+  createMediaUploadSession,
+  finalizeMediaUpload,
+  listProductMedia,
+  removeProductMedia,
+  setPrimaryProductImage,
+  updateProductMedia,
+  uploadProductDocument,
+  uploadProductImage,
+} from "@/lib/server/resale/product-media"
+import {
+  archiveProduct,
+  getProductDetails,
+  getRelatedProducts,
+  linkProducts,
+  searchProducts,
+  updateProductFields,
+  upsertProduct,
+} from "@/lib/server/resale/product-inventory"
 import { upsertHaveProduct } from "@/lib/server/resale/have-products"
 import type { HaveProduct, ListingStatus, Product, WantProduct } from "@/lib/types/product"
 import type { BuyingStage, HaveDisposition } from "@/lib/types/want-research"
@@ -146,6 +165,18 @@ export function createInventoryToolHandlers(uid: string) {
       }
     },
 
+    search_products: (args: Parameters<typeof searchProducts>[1]) =>
+      searchProducts(uid, args),
+
+    get_product_details: (args: Parameters<typeof getProductDetails>[1]) =>
+      getProductDetails(uid, args),
+
+    get_related_products: (args: Parameters<typeof getRelatedProducts>[1]) =>
+      getRelatedProducts(uid, args),
+
+    list_product_media: (args: Parameters<typeof listProductMedia>[1]) =>
+      listProductMedia(uid, args),
+
     list_sell_compare_pages: async () => {
       const pages = await listSellComparePages({ publishedOnly: true })
       return {
@@ -246,6 +277,18 @@ export function createInventoryToolHandlers(uid: string) {
       args: Parameters<typeof upsertHaveProduct>[1]
     ) => upsertHaveProduct(uid, args),
 
+    update_product: (args: Parameters<typeof updateProductFields>[1]) =>
+      updateProductFields(uid, args),
+
+    upsert_product: (args: Parameters<typeof upsertProduct>[1]) =>
+      upsertProduct(uid, args),
+
+    archive_product: (args: Parameters<typeof archiveProduct>[1]) =>
+      archiveProduct(uid, args),
+
+    link_products: (args: Parameters<typeof linkProducts>[1]) =>
+      linkProducts(uid, args),
+
     list_brands: () => listBrands(uid),
 
     upsert_brand: (args: Parameters<typeof upsertBrand>[1]) =>
@@ -258,6 +301,30 @@ export function createInventoryToolHandlers(uid: string) {
     attach_product_images: (
       args: Parameters<typeof attachProductImages>[1]
     ) => attachProductImages(uid, args),
+
+    upload_product_image: (args: Parameters<typeof uploadProductImage>[1]) =>
+      uploadProductImage(uid, args),
+
+    upload_product_document: (
+      args: Parameters<typeof uploadProductDocument>[1]
+    ) => uploadProductDocument(uid, args),
+
+    update_product_media: (args: Parameters<typeof updateProductMedia>[1]) =>
+      updateProductMedia(uid, args),
+
+    set_primary_product_image: (
+      args: Parameters<typeof setPrimaryProductImage>[1]
+    ) => setPrimaryProductImage(uid, args),
+
+    remove_product_media: (args: Parameters<typeof removeProductMedia>[1]) =>
+      removeProductMedia(uid, args),
+
+    create_media_upload_session: (
+      args: Parameters<typeof createMediaUploadSession>[1]
+    ) => createMediaUploadSession(uid, args),
+
+    finalize_media_upload: (args: Parameters<typeof finalizeMediaUpload>[1]) =>
+      finalizeMediaUpload(uid, args),
 
     add_research_visit: (
       args: Parameters<typeof addResearchVisit>[1]
