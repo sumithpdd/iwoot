@@ -42,6 +42,7 @@ vi.mock("@/lib/server/resale/product-media", () => ({
   finalizeMediaUpload: vi.fn(),
   listProductMedia: vi.fn(),
   removeProductMedia: vi.fn(),
+  replaceProductImages: vi.fn(),
   setPrimaryProductImage: vi.fn(),
   updateProductMedia: vi.fn(),
   uploadProductDocument: vi.fn(),
@@ -50,6 +51,7 @@ vi.mock("@/lib/server/resale/product-media", () => ({
 
 vi.mock("@/lib/server/resale/product-inventory", () => ({
   archiveProduct: vi.fn(),
+  auditInventory: vi.fn(),
   getProductDetails: vi.fn(),
   getRelatedProducts: vi.fn(),
   linkProducts: vi.fn(),
@@ -80,6 +82,7 @@ const REQUIRED_HANDLER_TOOLS = [
   "list_inventory",
   "get_product",
   "search_products",
+  "audit_inventory",
   "get_product_details",
   "create_have_product",
   "update_have_product",
@@ -90,6 +93,7 @@ const REQUIRED_HANDLER_TOOLS = [
   "link_products",
   "get_related_products",
   "attach_product_images",
+  "replace_product_images",
   "upload_product_image",
   "upload_product_document",
   "list_product_media",

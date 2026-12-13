@@ -41,6 +41,7 @@ import {
   finalizeMediaUpload,
   listProductMedia,
   removeProductMedia,
+  replaceProductImages,
   setPrimaryProductImage,
   updateProductMedia,
   uploadProductDocument,
@@ -48,6 +49,7 @@ import {
 } from "@/lib/server/resale/product-media"
 import {
   archiveProduct,
+  auditInventory,
   getProductDetails,
   getRelatedProducts,
   linkProducts,
@@ -167,6 +169,9 @@ export function createInventoryToolHandlers(uid: string) {
 
     search_products: (args: Parameters<typeof searchProducts>[1]) =>
       searchProducts(uid, args),
+
+    audit_inventory: (args: Parameters<typeof auditInventory>[1]) =>
+      auditInventory(uid, args ?? {}),
 
     get_product_details: (args: Parameters<typeof getProductDetails>[1]) =>
       getProductDetails(uid, args),
@@ -301,6 +306,10 @@ export function createInventoryToolHandlers(uid: string) {
     attach_product_images: (
       args: Parameters<typeof attachProductImages>[1]
     ) => attachProductImages(uid, args),
+
+    replace_product_images: (
+      args: Parameters<typeof replaceProductImages>[1]
+    ) => replaceProductImages(uid, args),
 
     upload_product_image: (args: Parameters<typeof uploadProductImage>[1]) =>
       uploadProductImage(uid, args),

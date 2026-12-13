@@ -86,6 +86,17 @@ export function buildInventoryChatTools(uid: string) {
       execute: async (args) => h.search_products(args),
     }),
 
+    audit_inventory: tool({
+      description:
+        "Audit missing photos/descriptions and want-vs-have issues. Start inventory clean-up here.",
+      inputSchema: z.object({
+        type: z.enum(["all", "want", "have"]).optional(),
+        includeArchived: z.boolean().optional(),
+        limit: z.number().int().positive().max(200).optional(),
+      }),
+      execute: async (args) => h.audit_inventory(args),
+    }),
+
     get_product_details: tool({
       description:
         "Complete product info including media/documents/relationships. detailed=true for full payload.",
@@ -431,7 +442,7 @@ export function buildInventoryChatTools(uid: string) {
 
     upload_product_image: tool({
       description:
-        "Upload product photo from URL / data URL / base64. Private by default.",
+        "Attach photos from direct https image URLs (not gallery HTML), data URLs, or base64.",
       inputSchema: z.object({
         productId: z.string().optional(),
         query: z.string().optional(),
@@ -447,6 +458,21 @@ export function buildInventoryChatTools(uid: string) {
         source: z.string().optional(),
       }),
       execute: async (args) => h.upload_product_image(args),
+    }),
+
+    replace_product_images: tool({
+      description:
+        "Clear existing photos (default) and attach new direct image URLs.",
+      inputSchema: z.object({
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        imageUrls: z.array(z.string()).min(1),
+        clearExisting: z.boolean().optional(),
+        mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
+        tags: z.array(z.string()).optional(),
+        source: z.string().optional(),
+      }),
+      execute: async (args) => h.replace_product_images(args),
     }),
 
     upload_product_document: tool({
@@ -613,13 +639,16 @@ export function buildInventoryChatTools(uid: string) {
 
     convert_want_to_have: tool({
       description:
-        "Mark a want product as purchased (type → have) with priceBought; keeps research history.",
+        "Convert want → have. priceBought required unless priceBoughtUnknown:true (no receipt).",
       inputSchema: z.object({
         query: z.string(),
-        priceBought: z.number().positive(),
+        priceBought: z.number().positive().optional(),
+        priceBoughtUnknown: z.boolean().optional(),
         purchaseLocation: z.string().optional(),
         storeId: z.string().optional(),
         notes: z.string().optional(),
+        ownershipStatus: z.enum(OWNERSHIP_ENUM).optional(),
+        description: z.string().optional(),
       }),
       execute: async (args) => h.convert_want_to_have(args),
     }),

@@ -503,6 +503,51 @@ export async function removeProductMedia(
   return { ok: true as const, productId: product.id, removedMediaId: input.mediaId }
 }
 
+/**
+ * Replace all product photos (optional) then attach new image URLs.
+ * Use when existing photos are wrong (e.g. sold/traded unit) or empty.
+ */
+export async function replaceProductImages(
+  uid: string,
+  input: {
+    productId?: string
+    query?: string
+    imageUrls: string[]
+    clearExisting?: boolean
+    mediaCategory?: ProductMediaCategory
+    tags?: string[]
+    source?: string
+  }
+) {
+  const q = input.productId || input.query
+  if (!q?.trim()) {
+    return { ok: false as const, error: "productId or query is required" }
+  }
+  const product = await resolveOwnedProduct(uid, q)
+  if (!product?.id) return { ok: false as const, error: "Product not found" }
+
+  if (input.clearExisting !== false) {
+    const existing = withIds(normalizeProductImages(product.images))
+    for (const entry of existing) {
+      try {
+        await deleteImageByUrl(entry.url)
+      } catch {
+        /* continue */
+      }
+    }
+    await updateProductDoc(product.id, { images: [] })
+  }
+
+  return attachProductImages(uid, {
+    query: product.id,
+    imageUrls: input.imageUrls,
+    tags: input.tags,
+    mediaCategory: input.mediaCategory || "product_photo",
+    setPrimary: true,
+    source: input.source || "mcp_replace",
+  })
+}
+
 export async function createMediaUploadSession(
   uid: string,
   input: {

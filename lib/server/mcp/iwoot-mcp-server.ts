@@ -174,6 +174,20 @@ export function createIwootMcpServer(
   )
 
   server.registerTool(
+    "audit_inventory",
+    {
+      description:
+        "Audit inventory completeness: missing photos, thin/empty descriptions, wants that look owned, sold items with leftover photos. Returns suggested MCP tools per gap. Start inventory clean-up with this.",
+      inputSchema: {
+        type: z.enum(["all", "want", "have"]).optional(),
+        includeArchived: z.boolean().optional(),
+        limit: z.number().int().positive().max(200).optional(),
+      },
+    },
+    async (args) => wrap(() => h.audit_inventory(args))
+  )
+
+  server.registerTool(
     "get_product_details",
     {
       description:
@@ -449,7 +463,7 @@ export function createIwootMcpServer(
     "update_product",
     {
       description:
-        "Partial update any product fields without overwriting omitted ones. Never send null unless clearing via clearFields.",
+        "Partial update any product (want or have): description, notes, model, color, prices, ownershipStatus, etc. Omitted fields are unchanged. Use this to fix wrong/mismatched descriptions from email facts. Never invent prices.",
       inputSchema: {
         productId: z.string().optional(),
         matchQuery: z.string().optional(),
@@ -542,7 +556,7 @@ export function createIwootMcpServer(
     "upload_product_image",
     {
       description:
-        "Upload product photo from https URL, data URL, or base64. Private by default. Not for gallery HTML pages.",
+        "Attach product photos from direct https image file URLs (jpg/png/webp), data:image URLs, or base64. Find official/product images on the web first, then pass the image file URL here — not retailer HTML gallery pages. Private by default.",
       inputSchema: {
         productId: z.string().optional(),
         query: z.string().optional(),
@@ -559,6 +573,24 @@ export function createIwootMcpServer(
       },
     },
     async (args) => wrap(() => h.upload_product_image(args))
+  )
+
+  server.registerTool(
+    "replace_product_images",
+    {
+      description:
+        "Clear existing product photos (default) and attach new direct image URLs. Use when photos are wrong/outdated (e.g. traded-in unit) or to refill empty galleries from internet product shots.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        imageUrls: z.array(z.string()).min(1),
+        clearExisting: z.boolean().optional(),
+        mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
+        tags: z.array(z.string()).optional(),
+        source: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.replace_product_images(args))
   )
 
   server.registerTool(
@@ -759,13 +791,17 @@ export function createIwootMcpServer(
   server.registerTool(
     "convert_want_to_have",
     {
-      description: "Convert a want product to have after purchase.",
+      description:
+        "Convert a want product to owned (have). Use when an item was filed as want but is already owned (e.g. Samsung TV). Pass priceBought when known, or priceBoughtUnknown:true if no receipt/price. Optionally set description.",
       inputSchema: {
         query: z.string(),
-        priceBought: z.number().positive(),
+        priceBought: z.number().positive().optional(),
+        priceBoughtUnknown: z.boolean().optional(),
         purchaseLocation: z.string().optional(),
         storeId: z.string().optional(),
         notes: z.string().optional(),
+        ownershipStatus: z.enum(OWNERSHIP_ENUM).optional(),
+        description: z.string().optional(),
       },
     },
     async (args) => wrap(() => h.convert_want_to_have(args))

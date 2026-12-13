@@ -138,6 +138,20 @@ Private media (`receipt`, `invoice`, `warranty`, `contract`, `serial_label`) nev
 
 After deploying, **refresh the ChatGPT custom app tools** so new tools appear.
 
+## Inventory audit + photo enrich
+
+| Tool | Role |
+|------|------|
+| `audit_inventory` | Missing photos, thin descriptions, wants that look owned, sold items with leftover photos |
+| `update_product` | Fix descriptions/notes/model from email facts |
+| `convert_want_to_have` | Want → have; supports `priceBoughtUnknown` |
+| `upload_product_image` / `replace_product_images` | Direct https image files (or clear+replace) |
+| Signed upload | Local/Dropbox files the server cannot path-read |
+
+**MCP cannot** read Gmail or `C:\\Dropbox\\_iwoot_Invoices`. ChatGPT/Claude read those sources, then call MCP. Internet photos must be **direct** image URLs, not retailer gallery HTML.
+
+> Run `audit_inventory`. Cross-check Gmail for receipts. Fix descriptions with `update_product`. Convert misfiled wants with `convert_want_to_have`. For empty photo galleries, find official product image file URLs on the web and call `upload_product_image`.
+
 ## Example prompts (Claude / ChatGPT)
 
 > What am I researching to buy right now?

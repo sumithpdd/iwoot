@@ -8,11 +8,13 @@ import {
   updateProductDoc,
 } from "@/lib/server/repositories/products.repository"
 import type {
+  HaveProduct,
   OwnershipStatus,
   Product,
   ProductRelationType,
   ProductRelationship,
   ProductType,
+  WantProduct,
 } from "@/lib/types/product"
 import { pickDefined } from "@/lib/utils/firestore-sanitize"
 import { matchOwnedProduct } from "@/lib/utils/match-owned-product"
@@ -579,6 +581,134 @@ export async function linkProducts(
     fromProductId: input.fromProductId,
     toProductId: input.toProductId,
     relation: input.relation,
+  }
+}
+
+/**
+ * Inventory completeness audit for MCP/chat — missing photos, descriptions,
+ * want-vs-have hints, and sold items still holding media.
+ */
+export async function auditInventory(
+  uid: string,
+  input: {
+    type?: ProductType | "all"
+    includeArchived?: boolean
+    limit?: number
+  } = {}
+) {
+  const type =
+    input.type === "want" || input.type === "have" ? input.type : undefined
+  let products = await listProductsByUser(uid, type)
+  if (!input.includeArchived) {
+    products = products.filter((p) => !(p as { archived?: boolean }).archived)
+  }
+
+  const gaps: Array<{
+    id: string
+    type: ProductType
+    name: string
+    brand: string
+    photoCount: number
+    documentCount: number
+    hasDescription: boolean
+    descriptionPreview: string | null
+    ownershipStatus: string | null
+    listingStatus: string | null
+    disposition: string | null
+    issues: string[]
+    suggestedActions: string[]
+  }> = []
+
+  for (const p of products) {
+    const images = normalizeProductImages(p.images)
+    const documents = normalizeProductImages(
+      (p as { documents?: unknown }).documents
+    )
+    const plain = htmlToPlainText(p.description || "").trim()
+    const issues: string[] = []
+    const suggestedActions: string[] = []
+
+    if (images.length === 0) {
+      issues.push("no_photos")
+      suggestedActions.push(
+        "upload_product_image with direct https image URLs (or create_media_upload_session for local/Dropbox files)"
+      )
+    }
+    if (!plain || plain.length < 40) {
+      issues.push(plain ? "thin_description" : "no_description")
+      suggestedActions.push(
+        "update_product / update_have_product / upsert_want_product with description"
+      )
+    }
+    if (p.type === "want") {
+      const stage = (p as WantProduct).buyingStage
+      if (stage === "bought" || stage === "ordered") {
+        issues.push("want_may_be_owned")
+        suggestedActions.push(
+          "convert_want_to_have (priceBought or priceBoughtUnknown:true)"
+        )
+      }
+    }
+    if (p.type === "have") {
+      const h = p as HaveProduct
+      if (h.disposition === "sold" || h.listingStatus === "sold") {
+        if (images.length > 0) {
+          issues.push("sold_still_has_photos")
+          suggestedActions.push(
+            "optional: remove_product_media / archive_product if photos are obsolete"
+          )
+        }
+      }
+      if (
+        h.priceBoughtUnknown ||
+        (typeof h.priceBought === "number" && h.priceBought <= 0)
+      ) {
+        issues.push("price_unverified")
+      }
+    }
+
+    if (issues.length === 0) continue
+    gaps.push({
+      id: p.id!,
+      type: p.type,
+      name: p.name,
+      brand: p.brand,
+      photoCount: images.length,
+      documentCount: documents.length,
+      hasDescription: plain.length >= 40,
+      descriptionPreview: plain.slice(0, 160) || null,
+      ownershipStatus:
+        (p as { ownershipStatus?: string }).ownershipStatus ?? null,
+      listingStatus: p.type === "have" ? p.listingStatus ?? null : null,
+      disposition: p.type === "have" ? p.disposition ?? null : null,
+      issues,
+      suggestedActions: [...new Set(suggestedActions)],
+    })
+  }
+
+  const limit = Math.min(Math.max(input.limit ?? 100, 1), 200)
+  const sliced = gaps.slice(0, limit)
+  return {
+    ok: true as const,
+    totalProducts: products.length,
+    gapCount: gaps.length,
+    summary: {
+      noPhotos: gaps.filter((g) => g.issues.includes("no_photos")).length,
+      noOrThinDescription: gaps.filter(
+        (g) =>
+          g.issues.includes("no_description") ||
+          g.issues.includes("thin_description")
+      ).length,
+      wantMayBeOwned: gaps.filter((g) => g.issues.includes("want_may_be_owned"))
+        .length,
+    },
+    gaps: sliced,
+    workflowHints: [
+      "Gmail/email: extract facts in the assistant, then call update_product / create_have_product — MCP cannot read Gmail itself.",
+      "Internet photos: find direct https image file URLs (jpg/png/webp), then upload_product_image. Gallery HTML pages will fail.",
+      "Local/Dropbox files: create_media_upload_session → PUT bytes → finalize_media_upload (server cannot read C:\\\\Dropbox paths).",
+      "Wrong want/have type: convert_want_to_have. Wrong description: update_product with full description HTML/plain.",
+    ],
   }
 }
 

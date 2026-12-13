@@ -558,10 +558,15 @@ export async function convertWantToHave(
   uid: string,
   input: {
     query: string
-    priceBought: number
+    /** Required unless priceBoughtUnknown */
+    priceBought?: number
+    /** Owned item with unverified handset/purchase price (e.g. no receipt found) */
+    priceBoughtUnknown?: boolean
     purchaseLocation?: string
     storeId?: string
     notes?: string
+    ownershipStatus?: string
+    description?: string
   }
 ) {
   const products = await listProductsByUser(uid, "want")
@@ -569,25 +574,44 @@ export async function convertWantToHave(
   if (!product || product.type !== "want") {
     return { ok: false as const, error: "No matching want product" }
   }
-  if (!Number.isFinite(input.priceBought) || input.priceBought <= 0) {
-    return { ok: false as const, error: "priceBought must be > 0" }
+  const priceUnknown = input.priceBoughtUnknown === true
+  if (
+    !priceUnknown &&
+    (input.priceBought === undefined ||
+      !Number.isFinite(input.priceBought) ||
+      input.priceBought <= 0)
+  ) {
+    return {
+      ok: false as const,
+      error: "priceBought must be > 0 (or pass priceBoughtUnknown:true)",
+    }
   }
   const w = product as WantProduct
+  const priceBought = priceUnknown ? 0 : (input.priceBought as number)
   await updateProductDoc(product.id!, {
     type: "have",
-    priceBought: input.priceBought,
+    priceBought,
+    priceBoughtUnknown: priceUnknown || null,
     purchaseLocation: input.purchaseLocation ?? null,
     storeId: input.storeId ?? null,
     listingStatus: "not_listed",
     disposition: "kept",
+    ownershipStatus: input.ownershipStatus || "owned",
     buyingStage: "bought",
     convertedFromWantId: product.id,
+    ...(input.description !== undefined
+      ? { description: input.description }
+      : {}),
     notes: input.notes
       ? `${w.notes || ""}\n${input.notes}`.trim()
       : w.notes ?? null,
-    // clear want-only basket link is fine to keep for history
   })
-  return { ok: true as const, productId: product.id, type: "have" as const }
+  return {
+    ok: true as const,
+    productId: product.id,
+    type: "have" as const,
+    priceBoughtUnknown: priceUnknown,
+  }
 }
 
 export async function updateHaveDisposition(
