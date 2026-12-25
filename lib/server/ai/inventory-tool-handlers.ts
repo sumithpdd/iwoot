@@ -58,6 +58,27 @@ import {
   upsertProduct,
 } from "@/lib/server/resale/product-inventory"
 import { upsertHaveProduct } from "@/lib/server/resale/have-products"
+import {
+  answerGroceryPriceQuery,
+  groceryHistoryForUser,
+  groceryOverview,
+  grocerySpendSummary,
+  prepareReceiptForSave,
+  readUserSettings,
+  saveUserSettings,
+} from "@/lib/server/groceries"
+import {
+  createReceiptDoc,
+  listReceiptsByUser,
+} from "@/lib/server/repositories/receipts.repository"
+import { validateReceipt } from "@/lib/validators/receipt.validator"
+import type { Receipt } from "@/lib/types/receipt"
+import type { GroceryPeriod } from "@/lib/utils/grocery-history"
+import { isShoppingReceipt } from "@/lib/types/receipt"
+import {
+  loadReceiptImageBytes,
+  parseGroceryReceiptImage,
+} from "@/lib/server/ai/grocery-receipt-parse"
 import type { HaveProduct, ListingStatus, Product, WantProduct } from "@/lib/types/product"
 import type { BuyingStage, HaveDisposition } from "@/lib/types/want-research"
 import { getListingPlatforms, getListingStatus } from "@/lib/utils/product-listing"
@@ -371,6 +392,116 @@ export function createInventoryToolHandlers(uid: string) {
     append_product_notes: (
       args: Parameters<typeof appendProductNotes>[1]
     ) => appendProductNotes(uid, args),
+
+    get_user_settings: () => readUserSettings(uid),
+
+    update_user_settings: (args: { homeCurrency: string }) =>
+      saveUserSettings(uid, args.homeCurrency),
+
+    list_grocery_receipts: async () => {
+      const overview = await groceryOverview(uid)
+      return {
+        homeCurrency: overview.homeCurrency,
+        count: overview.receipts.length,
+        receipts: overview.receipts.map((r) => ({
+          id: r.id,
+          receiptNumber: r.receiptNumber,
+          storeName: r.storeName,
+          receiptDate: r.receiptDate,
+          kind: r.kind,
+          originalCurrency: r.originalCurrency,
+          homeCurrency: r.homeCurrency,
+          fxRate: r.fxRate,
+          fxDate: r.fxDate,
+          totalOriginal: r.totalOriginal,
+          totalHome: r.totalAmount,
+          discountOriginal: r.discountOriginal,
+          itemCount: r.items?.length ?? 0,
+        })),
+      }
+    },
+
+    get_grocery_price_history: (args: {
+      query?: string
+      category?: string
+      period?: GroceryPeriod
+    }) => groceryHistoryForUser(uid, args),
+
+    grocery_spend_summary: () => grocerySpendSummary(uid),
+
+    ask_grocery_price: (args: { query: string }) =>
+      answerGroceryPriceQuery(uid, args.query),
+
+    upsert_grocery_receipt: async (args: {
+      receiptNumber: string
+      storeName: string
+      receiptDate: string
+      kind?: "grocery" | "household"
+      originalCurrency?: string
+      totalOriginal?: number
+      notes?: string
+      items: Array<{
+        name: string
+        nameEn?: string
+        category?: string
+        quantity?: number
+        originalPrice?: number
+        discountedPrice: number
+      }>
+    }) => {
+      const draft = {
+        receiptNumber: args.receiptNumber,
+        storeName: args.storeName,
+        receiptDate: args.receiptDate,
+        kind: args.kind ?? "grocery",
+        originalCurrency: args.originalCurrency,
+        totalOriginal: args.totalOriginal,
+        notes: args.notes,
+        userId: uid,
+        totalAmount: 0,
+        items: args.items.map((item, index) => ({
+          id: String(index + 1),
+          productId: "",
+          name: item.name,
+          nameEn: item.nameEn,
+          category: item.category,
+          quantity: item.quantity ?? 1,
+          originalPrice: item.originalPrice ?? item.discountedPrice,
+          discountedPrice: item.discountedPrice,
+        })),
+      } as Omit<Receipt, "id" | "createdAt" | "updatedAt">
+
+      const prepared = await prepareReceiptForSave(uid, draft)
+      const validation = validateReceipt(prepared)
+      if (!validation.valid) {
+        return { ok: false, error: validation.errors.join(", ") }
+      }
+      const existing = (await listReceiptsByUser(uid)).find(
+        (r) =>
+          isShoppingReceipt(r) &&
+          r.receiptNumber === prepared.receiptNumber &&
+          r.storeName === prepared.storeName
+      )
+      if (existing?.id) {
+        return { ok: true, receiptId: existing.id, created: false }
+      }
+      const receiptId = await createReceiptDoc(prepared)
+      return { ok: true, receiptId, created: true }
+    },
+
+    parse_grocery_receipt: async (args: {
+      imageUrl?: string
+      base64?: string
+      mimeType?: string
+    }) => {
+      const image = await loadReceiptImageBytes(args)
+      return parseGroceryReceiptImage(uid, image)
+    },
+
+    list_store_visits: async () => {
+      const overview = await groceryOverview(uid)
+      return { homeCurrency: overview.homeCurrency, shops: overview.shops }
+    },
   }
 }
 

@@ -26,7 +26,7 @@ lib/server/ai/*         ← shared chat/MCP tool handlers
 | Client SDK | `lib/firebase/config.ts` | **Auth (and Analytics) only.** |
 | Services | `lib/services/*.service.ts` | `apiRequest` → `/api/…` with Bearer. One service per resource. |
 | API | `app/api/**/route.ts` | `runtime = "nodejs"`. Verify ID token (or MCP token). |
-| Domain | `lib/server/resale/`, `lib/server/ai/` | Shared business logic used by API + chat + MCP. |
+| Domain | `lib/server/resale/`, `lib/server/ai/`, `lib/server/groceries.ts` | Shared business logic used by API + chat + MCP. |
 | Repositories | `lib/server/repositories/` | Admin Firestore. Never import from client components. |
 
 ### Robust coding rules
@@ -106,6 +106,8 @@ Do not copy `isValidUrl` into each validator.
 | --- | --- | --- |
 | Products | `ProductService` | `/api/products` |
 | Receipts | `ReceiptService` | `/api/receipts` |
+| Groceries | `GroceryService` | `/api/groceries`, `/api/groceries/history`, `/api/ai/grocery-price`, `/api/ai/grocery-receipt` |
+| Settings | `SettingsService` | `/api/settings` |
 | Stores / brands | `StoreService` / `BrandService` | `/api/stores`, `/api/brands` |
 | Want baskets | `WantBasketService` | `/api/want-baskets` |
 | MCP tokens | `McpService` | `/api/mcp/tokens` |

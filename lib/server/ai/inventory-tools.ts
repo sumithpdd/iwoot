@@ -674,5 +674,92 @@ export function buildInventoryChatTools(uid: string) {
       }),
       execute: async (args) => h.append_product_notes(args),
     }),
+
+    get_user_settings: tool({
+      description: "Home currency and user settings. Default home currency is GBP.",
+      inputSchema: z.object({}),
+      execute: async () => h.get_user_settings(),
+    }),
+
+    update_user_settings: tool({
+      description: "Set the home currency used for grocery totals and conversions.",
+      inputSchema: z.object({ homeCurrency: z.string() }),
+      execute: async (args) => h.update_user_settings(args),
+    }),
+
+    list_grocery_receipts: tool({
+      description:
+        "Weekly shopping receipts with original currency, FX, discounts, and home totals.",
+      inputSchema: z.object({}),
+      execute: async () => h.list_grocery_receipts(),
+    }),
+
+    get_grocery_price_history: tool({
+      description:
+        "Price history for a grocery item or category such as milk, last week or last month.",
+      inputSchema: z.object({
+        query: z.string().optional(),
+        category: z.string().optional(),
+        period: z
+          .enum(["all", "this_week", "last_week", "this_month", "last_month"])
+          .optional(),
+      }),
+      execute: async (args) => h.get_grocery_price_history(args),
+    }),
+
+    grocery_spend_summary: tool({
+      description: "Weekly and category grocery spend in the home currency.",
+      inputSchema: z.object({}),
+      execute: async () => h.grocery_spend_summary(),
+    }),
+
+    ask_grocery_price: tool({
+      description:
+        "Answer grocery price questions from stored receipts, e.g. milk last week.",
+      inputSchema: z.object({ query: z.string() }),
+      execute: async (args) => h.ask_grocery_price(args),
+    }),
+
+    upsert_grocery_receipt: tool({
+      description:
+        "Save a grocery or household shopping receipt in original currency; converts to home currency.",
+      inputSchema: z.object({
+        receiptNumber: z.string(),
+        storeName: z.string(),
+        receiptDate: z.string(),
+        kind: z.enum(["grocery", "household"]).optional(),
+        originalCurrency: z.string().optional(),
+        totalOriginal: z.number().optional(),
+        notes: z.string().optional(),
+        items: z.array(
+          z.object({
+            name: z.string(),
+            nameEn: z.string().optional(),
+            category: z.string().optional(),
+            quantity: z.number().optional(),
+            originalPrice: z.number().optional(),
+            discountedPrice: z.number(),
+          })
+        ),
+      }),
+      execute: async (args) => h.upsert_grocery_receipt(args),
+    }),
+
+    parse_grocery_receipt: tool({
+      description:
+        "Read a shopping receipt image and infer shop, items, translations, prices, and home-currency conversions. Pass imageUrl or base64.",
+      inputSchema: z.object({
+        imageUrl: z.string().url().optional(),
+        base64: z.string().optional(),
+        mimeType: z.string().optional(),
+      }),
+      execute: async (args) => h.parse_grocery_receipt(args),
+    }),
+
+    list_store_visits: tool({
+      description: "Central shop list with visit counts, last visit, and spend.",
+      inputSchema: z.object({}),
+      execute: async () => h.list_store_visits(),
+    }),
   }
 }

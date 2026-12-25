@@ -1,3 +1,18 @@
+function parseApiJson(text: string): unknown {
+  const trimmed = text.trim()
+  if (!trimmed) return undefined
+  if (trimmed.startsWith("<")) {
+    throw new Error(
+      "The server returned a web page instead of JSON. Refresh, or restart the local app if this keeps happening."
+    )
+  }
+  try {
+    return JSON.parse(trimmed) as unknown
+  } catch {
+    throw new Error("The server returned an unreadable response.")
+  }
+}
+
 export async function apiRequest<T = unknown>(
   getToken: () => Promise<string | null>,
   path: string,
@@ -19,12 +34,10 @@ export async function apiRequest<T = unknown>(
 
   if (!res.ok) {
     try {
-      const j = JSON.parse(text) as { error?: string }
-      throw new Error(j.error || text || res.statusText)
+      const parsed = parseApiJson(text) as { error?: string } | undefined
+      throw new Error(parsed?.error || text || res.statusText)
     } catch (e) {
-      if (e instanceof Error && e.message !== "Unexpected end of JSON input") {
-        throw e
-      }
+      if (e instanceof Error) throw e
       throw new Error(text || res.statusText)
     }
   }
@@ -33,5 +46,7 @@ export async function apiRequest<T = unknown>(
     return undefined as T
   }
 
-  return JSON.parse(text) as T
+  return parseApiJson(text) as T
 }
+
+export { parseApiJson }

@@ -9,6 +9,7 @@ import * as storesRepo from "@/lib/server/repositories/stores.repository"
 import { validateReceipt } from "@/lib/validators/receipt.validator"
 import { Receipt } from "@/lib/types/receipt"
 import { isClientEntityId } from "@/lib/utils/client-entity-id"
+import { prepareReceiptForSave } from "@/lib/server/groceries"
 
 export async function GET(request: Request) {
   const uid = await getUidFromRequest(request)
@@ -55,7 +56,15 @@ export async function POST(request: Request) {
     }
   }
 
-  const validation = validateReceipt(receiptData)
+  let prepared = receiptData
+  try {
+    prepared = await prepareReceiptForSave(uid, receiptData)
+  } catch (e: unknown) {
+    const msg = e instanceof Error ? e.message : "Could not convert receipt currency"
+    return badRequest(msg)
+  }
+
+  const validation = validateReceipt(prepared)
   if (!validation.valid) {
     return badRequest(validation.errors.join(", "))
   }
@@ -68,10 +77,10 @@ export async function POST(request: Request) {
     if (existing) {
       return badRequest("Receipt id already exists")
     }
-    const id = await repo.createReceiptDocWithId(clientId, receiptData)
+    const id = await repo.createReceiptDocWithId(clientId, prepared)
     return NextResponse.json({ id })
   }
 
-  const id = await repo.createReceiptDoc(receiptData)
+  const id = await repo.createReceiptDoc(prepared)
   return NextResponse.json({ id })
 }

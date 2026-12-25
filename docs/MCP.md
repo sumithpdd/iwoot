@@ -120,6 +120,14 @@ Also accepted: Firebase ID token as Bearer (full read+write for that user), or `
 | `set_buying_plan_steps` | Buying checklist |
 | `update_buying_stage` | researching → … → bought |
 | `convert_want_to_have` | Mark purchased |
+| `get_user_settings` / `update_user_settings` | Home currency (default GBP) |
+| `list_grocery_receipts` | Shopping receipts with FX and home totals |
+| `get_grocery_price_history` | Item/category prices by week or month |
+| `grocery_spend_summary` | Weekly and category grocery spend |
+| `ask_grocery_price` | Natural-language grocery price lookup from receipts |
+| `upsert_grocery_receipt` | Save a grocery/household shopping receipt |
+| `parse_grocery_receipt` | Read a receipt photo; infer items, English names, prices, FX |
+| `list_store_visits` | Central shop names, visits, and spend |
 
 **Photos / documents via ChatGPT / Claude**
 

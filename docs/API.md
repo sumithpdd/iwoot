@@ -21,9 +21,12 @@ Server ignores client-supplied `userId`.
 | GET/POST | `/api/products` | List / create; creates set `schemaVersion` |
 | GET/PATCH/DELETE | `/api/products/[id]` | Owner only |
 | GET | `/api/products/[id]/photos/zip` | Owner zip of images |
-| GET/POST | `/api/receipts` | |
+| GET/POST | `/api/receipts` | Inventory receipts, plus grocery/household shopping receipts (`kind`, original currency, FX, discounts) |
 | GET/PATCH/DELETE | `/api/receipts/[id]` | |
 | GET | `/api/receipts/by-product/[productId]` | |
+| GET/PATCH | `/api/settings` | Home currency (default `GBP`) |
+| GET | `/api/groceries` | Shopping receipts plus weekly / category / item spend and shop visits |
+| GET | `/api/groceries/history` | `q`, `category`, `period` (`all`, `this_week`, `last_week`, `this_month`, `last_month`) |
 | GET/POST | `/api/stores`, `/api/brands` | |
 | PATCH/DELETE | `/api/stores/[id]`, `/api/brands/[id]` | |
 | GET/POST | `/api/want-baskets` | |
@@ -41,6 +44,8 @@ Server ignores client-supplied `userId`.
 |--------|------|--------|
 | POST | `/api/chat` | Stream UI messages; demo stream if no API key |
 | POST | `/api/ai/product-assist` | JSON `{ fields }`; demo fields if no API key |
+| POST | `/api/ai/grocery-price` | `{ query }` → `{ answer, facts, usage }`; facts from receipt history |
+| POST | `/api/ai/grocery-receipt` | Multipart `file` or JSON `{ imageUrl \| base64 }` → `{ answer, draft, usage }` |
 
 Model id: `GEMINI_MODEL` / `GOOGLE_GENERATIVE_AI_MODEL` via `lib/server/gemini-model.ts`.
 

@@ -225,9 +225,113 @@ export function createIwootMcpServer(
     async (args) => wrap(() => h.list_product_media(args))
   )
 
+  server.registerTool(
+    "get_user_settings",
+    { description: "Home currency and user settings. Default home currency is GBP." },
+    async () => wrap(() => h.get_user_settings())
+  )
+
+  server.registerTool(
+    "list_grocery_receipts",
+    {
+      description:
+        "Weekly/bi-weekly shopping receipts with original currency, FX rate, and home-currency totals.",
+    },
+    async () => wrap(() => h.list_grocery_receipts())
+  )
+
+  server.registerTool(
+    "get_grocery_price_history",
+    {
+      description:
+        "Price history for a grocery item or category (e.g. milk) over last week, last month, or all time.",
+      inputSchema: {
+        query: z.string().optional(),
+        category: z.string().optional(),
+        period: z
+          .enum(["all", "this_week", "last_week", "this_month", "last_month"])
+          .optional(),
+      },
+    },
+    async (args) => wrap(() => h.get_grocery_price_history(args))
+  )
+
+  server.registerTool(
+    "grocery_spend_summary",
+    { description: "Weekly and category grocery spend in the home currency." },
+    async () => wrap(() => h.grocery_spend_summary())
+  )
+
+  server.registerTool(
+    "ask_grocery_price",
+    {
+      description:
+        "Answer a grocery price question from stored receipts, e.g. 'milk last month'. Facts come from history; do not invent prices.",
+      inputSchema: { query: z.string() },
+    },
+    async (args) => wrap(() => h.ask_grocery_price(args))
+  )
+
+  server.registerTool(
+    "list_store_visits",
+    { description: "Central shop names with visit counts, last visit, and spend." },
+    async () => wrap(() => h.list_store_visits())
+  )
+
+  server.registerTool(
+    "parse_grocery_receipt",
+    {
+      description:
+        "Read a shopping receipt photo and infer items, English names, prices, and home-currency conversions. Pass a direct imageUrl or base64. Then call upsert_grocery_receipt to save.",
+      inputSchema: {
+        imageUrl: z.string().url().optional(),
+        base64: z.string().optional(),
+        mimeType: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.parse_grocery_receipt(args))
+  )
+
   if (!canWrite) {
     return server
   }
+
+  server.registerTool(
+    "update_user_settings",
+    {
+      description: "Set the home currency used for grocery totals and conversions.",
+      inputSchema: { homeCurrency: z.string() },
+    },
+    async (args) => wrap(() => h.update_user_settings(args))
+  )
+
+  server.registerTool(
+    "upsert_grocery_receipt",
+    {
+      description:
+        "Save a grocery or household shopping receipt. Prices are in originalCurrency; totals convert to the home currency.",
+      inputSchema: {
+        receiptNumber: z.string(),
+        storeName: z.string(),
+        receiptDate: z.string(),
+        kind: z.enum(["grocery", "household"]).optional(),
+        originalCurrency: z.string().optional(),
+        totalOriginal: z.number().optional(),
+        notes: z.string().optional(),
+        items: z.array(
+          z.object({
+            name: z.string(),
+            nameEn: z.string().optional(),
+            category: z.string().optional(),
+            quantity: z.number().optional(),
+            originalPrice: z.number().optional(),
+            discountedPrice: z.number(),
+          })
+        ),
+      },
+    },
+    async (args) => wrap(() => h.upsert_grocery_receipt(args))
+  )
 
   server.registerTool(
     "draft_listing",

@@ -1,0 +1,75 @@
+import { apiRequest } from "@/lib/api/http"
+import type { Receipt } from "@/lib/types/receipt"
+import type {
+  GroceryHistoryResult,
+  GroceryPeriod,
+  GrocerySpendBucket,
+} from "@/lib/utils/grocery-history"
+
+import type { StoreInsight } from "@/lib/utils/store-visits"
+
+export interface GroceryOverview {
+  homeCurrency: string
+  receipts: Receipt[]
+  weekly: GrocerySpendBucket[]
+  categories: GrocerySpendBucket[]
+  items: GrocerySpendBucket[]
+  shops: StoreInsight[]
+}
+
+export interface GroceryReceiptScanResult {
+  answer: string
+  draft: Receipt
+  usage: { inputTokens: number; outputTokens: number; totalTokens: number }
+}
+
+export interface GroceryPriceAnswer {
+  answer: string
+  facts: unknown
+  usage: { inputTokens: number; outputTokens: number; totalTokens: number }
+}
+
+export class GroceryService {
+  static async getOverview(
+    getToken: () => Promise<string | null>
+  ): Promise<GroceryOverview> {
+    return apiRequest<GroceryOverview>(getToken, "/api/groceries")
+  }
+
+  static async getHistory(
+    getToken: () => Promise<string | null>,
+    params: { q?: string; category?: string; period?: GroceryPeriod }
+  ): Promise<GroceryHistoryResult> {
+    const search = new URLSearchParams()
+    if (params.q) search.set("q", params.q)
+    if (params.category) search.set("category", params.category)
+    if (params.period) search.set("period", params.period)
+    const qs = search.toString()
+    return apiRequest<GroceryHistoryResult>(
+      getToken,
+      `/api/groceries/history${qs ? `?${qs}` : ""}`
+    )
+  }
+
+  static async askPrice(
+    getToken: () => Promise<string | null>,
+    query: string
+  ): Promise<GroceryPriceAnswer> {
+    return apiRequest<GroceryPriceAnswer>(getToken, "/api/ai/grocery-price", {
+      method: "POST",
+      body: JSON.stringify({ query }),
+    })
+  }
+
+  static async scanReceipt(
+    getToken: () => Promise<string | null>,
+    file: File
+  ): Promise<GroceryReceiptScanResult> {
+    const form = new FormData()
+    form.append("file", file)
+    return apiRequest<GroceryReceiptScanResult>(getToken, "/api/ai/grocery-receipt", {
+      method: "POST",
+      body: form,
+    })
+  }
+}

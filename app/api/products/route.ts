@@ -4,6 +4,7 @@ import {
   getUidFromRequest,
   unauthorized,
   badRequest,
+  serverError,
 } from "@/lib/server/require-auth"
 import * as repo from "@/lib/server/repositories/products.repository"
 import { validateProduct } from "@/lib/validators/product.validator"
@@ -24,8 +25,14 @@ export async function GET(request: Request) {
       ? (typeParam as ProductType)
       : undefined
 
-  const products = await repo.listProductsByUser(uid, type)
-  return NextResponse.json(products)
+  try {
+    const products = await repo.listProductsByUser(uid, type)
+    return NextResponse.json(products)
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : "Could not load products"
+    console.error("[api/products] GET failed:", message)
+    return serverError("Could not load products")
+  }
 }
 
 const SERVER_ONLY_PRODUCT_KEYS = [

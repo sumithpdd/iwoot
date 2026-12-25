@@ -8,8 +8,10 @@ import {
 } from "@/lib/server/require-auth"
 import * as repo from "@/lib/server/repositories/receipts.repository"
 import * as storesRepo from "@/lib/server/repositories/stores.repository"
-import { validateReceiptUpdate } from "@/lib/validators/receipt.validator"
+import { validateReceipt, validateReceiptUpdate } from "@/lib/validators/receipt.validator"
 import { Receipt } from "@/lib/types/receipt"
+import { prepareReceiptForSave } from "@/lib/server/groceries"
+import { isShoppingReceipt } from "@/lib/types/receipt"
 
 type Ctx = { params: { id: string } }
 
@@ -60,13 +62,37 @@ export async function PATCH(request: Request, context: Ctx) {
     }
   }
 
-  const validation = validateReceiptUpdate(body as Partial<Receipt>)
-  if (!validation.valid) {
-    return badRequest(validation.errors.join(", "))
+  const merged = {
+    ...existing,
+    ...body,
+    userId: uid,
+    kind: (body.kind as Receipt["kind"]) ?? existing.kind,
+  } as Omit<Receipt, "id" | "createdAt" | "updatedAt">
+
+  let prepared: Record<string, unknown> = body
+  if (isShoppingReceipt(merged) || isShoppingReceipt(existing)) {
+    try {
+      const next = await prepareReceiptForSave(uid, merged)
+      const validation = validateReceipt(next)
+      if (!validation.valid) {
+        return badRequest(validation.errors.join(", "))
+      }
+      prepared = { ...next }
+      delete prepared.userId
+      delete prepared.id
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Could not convert receipt currency"
+      return badRequest(msg)
+    }
+  } else {
+    const validation = validateReceiptUpdate(body as Partial<Receipt>)
+    if (!validation.valid) {
+      return badRequest(validation.errors.join(", "))
+    }
   }
 
   try {
-    await repo.updateReceiptDoc(id, body)
+    await repo.updateReceiptDoc(id, prepared)
     return NextResponse.json({ ok: true })
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Update failed"

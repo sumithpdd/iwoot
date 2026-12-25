@@ -107,3 +107,4 @@ Prefer meaningful assertions over chasing 100%:
 - Sanitize + media metadata (`firestore-sanitize`, `product-images`)
 - SSRF (`ssrf`)
 - Shared handler tool names + unauthorized `get_product` (`inventory-tool-handlers`)
+- Grocery FX conversion, category history, and receipt validators (`grocery-history`, `groceries`, `receipt.validator`)

@@ -10,20 +10,27 @@ import { ProductService } from "@/lib/services/product.service"
 import { ReceiptService } from "@/lib/services/receipt.service"
 import { StoreService } from "@/lib/services/store.service"
 import { BrandService } from "@/lib/services/brand.service"
+import { SettingsService } from "@/lib/services/settings.service"
+import { GroceryService, type GroceryOverview } from "@/lib/services/grocery.service"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Plus, LogOut, Settings, Search, Grid3x3, List, Building2, Scale, Tags } from "lucide-react"
+import { Plus, LogOut, Settings, Search, Grid3x3, List, Building2, Scale, Tags, ShoppingBasket } from "lucide-react"
 import ProductList from "@/components/product-list"
 import ProductDialog from "@/components/product-dialog"
 import ReceiptList from "@/components/receipt-list"
 import ReceiptDialog from "@/components/receipt-dialog"
+import GroceryReceiptDialog from "@/components/grocery-receipt-dialog"
+import GroceryScanDialog from "@/components/grocery-scan-dialog"
+import GroceryDashboard from "@/components/grocery-dashboard"
+import SettingsDialog from "@/components/settings-dialog"
+import StoreInsights from "@/components/store-insights"
 import StoreList from "@/components/store-list"
 import StoreDialog from "@/components/store-dialog"
 import BrandList from "@/components/brand-list"
 import BrandDialog from "@/components/brand-dialog"
 import { Toaster } from "@/components/ui/toaster"
-import { Receipt } from "@/lib/types/receipt"
+import { Receipt, isShoppingReceipt, receiptKind } from "@/lib/types/receipt"
 import Link from "next/link"
 import SearchBar from "@/components/search-bar"
 import { AiChatPanel } from "@/components/ai-chat-panel"
@@ -79,6 +86,12 @@ export default function DashboardPage() {
   const [receipts, setReceipts] = useState<Receipt[]>([])
   const [stores, setStores] = useState<Store[]>([])
   const [brands, setBrands] = useState<Brand[]>([])
+  const [homeCurrency, setHomeCurrency] = useState("GBP")
+  const [groceryOverview, setGroceryOverview] = useState<GroceryOverview | null>(null)
+  const [settingsOpen, setSettingsOpen] = useState(false)
+  const [groceryDialogOpen, setGroceryDialogOpen] = useState(false)
+  const [groceryScanOpen, setGroceryScanOpen] = useState(false)
+  const [editingGroceryReceipt, setEditingGroceryReceipt] = useState<Receipt | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -189,16 +202,39 @@ export default function DashboardPage() {
     }
   }, [user, getToken])
 
+  const loadSettings = useCallback(async () => {
+    if (!user) return
+    try {
+      const settings = await SettingsService.getSettings(getToken)
+      setHomeCurrency(settings.homeCurrency || "GBP")
+    } catch (e) {
+      console.error("[Dashboard] load settings:", e)
+    }
+  }, [user, getToken])
+
+  const loadGroceries = useCallback(async () => {
+    if (!user) return
+    try {
+      const data = await GroceryService.getOverview(getToken)
+      setGroceryOverview(data)
+      if (data.homeCurrency) setHomeCurrency(data.homeCurrency)
+    } catch (e) {
+      console.error("[Dashboard] load groceries:", e)
+    }
+  }, [user, getToken])
+
   useEffect(() => {
     if (user && !authLoading) {
       loadProducts()
       loadReceipts()
       void loadStores()
       void loadBrands()
+      void loadSettings()
+      void loadGroceries()
     } else if (!authLoading && !user) {
       setLoading(false)
     }
-  }, [user, authLoading, loadProducts, loadReceipts, loadStores, loadBrands])
+  }, [user, authLoading, loadProducts, loadReceipts, loadStores, loadBrands, loadSettings, loadGroceries])
 
   const handleOpenDialog = (type: ProductType, product?: Product) => {
     setSelectedType(type)
@@ -227,10 +263,11 @@ export default function DashboardPage() {
 
   const refreshAfterReceiptSave = useCallback(() => {
     void loadReceipts()
+    void loadGroceries()
     void loadProducts({ silent: true })
     void loadStores()
     void loadBrands()
-  }, [loadReceipts, loadProducts, loadStores, loadBrands])
+  }, [loadReceipts, loadGroceries, loadProducts, loadStores, loadBrands])
 
   const filteredProducts = useMemo(() => {
     let filtered = products
@@ -258,6 +295,14 @@ export default function DashboardPage() {
   const haveProducts = useMemo(
     () => products.filter((p) => p.type === "have"),
     [products]
+  )
+  const inventoryReceipts = useMemo(
+    () => receipts.filter((receipt) => receiptKind(receipt) === "inventory"),
+    [receipts]
+  )
+  const shoppingReceipts = useMemo(
+    () => receipts.filter(isShoppingReceipt),
+    [receipts]
   )
 
   if (authLoading) {
@@ -305,6 +350,15 @@ export default function DashboardPage() {
                   MCP
                 </Button>
               </Link>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => setSettingsOpen(true)}
+                className="hover:bg-gray-100 dark:hover:bg-gray-700"
+              >
+                <Settings className="mr-2 h-4 w-4" />
+                Settings
+              </Button>
               <Link href="/admin">
                 <Button variant="ghost" size="sm" className="hover:bg-gray-100 dark:hover:bg-gray-700">
                   <Settings className="mr-2 h-4 w-4" />
@@ -353,7 +407,7 @@ export default function DashboardPage() {
           <SellingJourneyCard
             storeCount={stores.length}
             haveProductCount={haveProducts.length}
-            receiptCount={receipts.length}
+            receiptCount={inventoryReceipts.length}
             onOpenStoresTab={() => {
               setActiveTab("stores")
             }}
@@ -380,7 +434,11 @@ export default function DashboardPage() {
                 Products ({products.length})
               </TabsTrigger>
               <TabsTrigger value="receipts" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-orange-500 data-[state=active]:to-red-600 data-[state=active]:text-white">
-                Receipts ({receipts.length})
+                Receipts ({inventoryReceipts.length})
+              </TabsTrigger>
+              <TabsTrigger value="groceries" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-lime-500 data-[state=active]:to-emerald-600 data-[state=active]:text-white">
+                <ShoppingBasket className="inline h-4 w-4 mr-1 align-text-bottom" aria-hidden />
+                Groceries ({shoppingReceipts.length})
               </TabsTrigger>
               <TabsTrigger value="stores" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-emerald-500 data-[state=active]:to-teal-600 data-[state=active]:text-white">
                 <Building2 className="inline h-4 w-4 mr-1 align-text-bottom" aria-hidden />
@@ -396,6 +454,9 @@ export default function DashboardPage() {
                 onClick={() => {
                   if (activeTab === "receipts") {
                     handleOpenReceiptDialog()
+                  } else if (activeTab === "groceries") {
+                    setEditingGroceryReceipt(null)
+                    setGroceryDialogOpen(true)
                   } else if (activeTab === "stores") {
                     setEditingStore(null)
                     setStoreDialogOpen(true)
@@ -411,6 +472,8 @@ export default function DashboardPage() {
                 <Plus className="mr-2 h-4 w-4" />
                 {activeTab === "receipts"
                   ? "Add Receipt"
+                  : activeTab === "groceries"
+                    ? "Add shopping receipt"
                   : activeTab === "stores"
                     ? "Add Store"
                     : activeTab === "brands"
@@ -579,12 +642,30 @@ export default function DashboardPage() {
               </CardHeader>
               <CardContent>
                 <ReceiptList
-                  receipts={receipts}
+                  receipts={inventoryReceipts}
                   onEdit={handleOpenReceiptDialog}
                   onDelete={() => void loadReceipts()}
                 />
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="groceries" className="space-y-4">
+            <GroceryDashboard
+              overview={groceryOverview}
+              homeCurrency={homeCurrency}
+              getToken={getToken}
+              onScan={() => setGroceryScanOpen(true)}
+              onEdit={(receipt) => {
+                setEditingGroceryReceipt(receipt)
+                setGroceryDialogOpen(true)
+              }}
+              onChanged={() => {
+                void loadReceipts()
+                void loadGroceries()
+                void loadStores()
+              }}
+            />
           </TabsContent>
 
           <TabsContent value="stores" className="space-y-4">
@@ -601,10 +682,19 @@ export default function DashboardPage() {
                   <SuggestedStoresSeed stores={stores} onSeeded={() => void loadStores()} />
                 </div>
               </CardHeader>
-              <CardContent>
+              <CardContent className="space-y-6">
                 <StoreList
                   stores={stores}
                   onChanged={() => void loadStores()}
+                  onEdit={(s) => {
+                    setEditingStore(s)
+                    setStoreDialogOpen(true)
+                  }}
+                />
+                <StoreInsights
+                  insights={groceryOverview?.shops ?? []}
+                  homeCurrency={homeCurrency}
+                  stores={stores}
                   onEdit={(s) => {
                     setEditingStore(s)
                     setStoreDialogOpen(true)
@@ -654,6 +744,35 @@ export default function DashboardPage() {
           onClose={handleCloseReceiptDialog}
           onSaved={refreshAfterReceiptSave}
           receipt={editingReceipt}
+        />
+
+        <GroceryReceiptDialog
+          open={groceryDialogOpen}
+          onClose={() => {
+            setGroceryDialogOpen(false)
+            setEditingGroceryReceipt(null)
+          }}
+          onSaved={refreshAfterReceiptSave}
+          receipt={editingGroceryReceipt}
+          homeCurrency={homeCurrency}
+        />
+
+        <GroceryScanDialog
+          open={groceryScanOpen}
+          onClose={() => setGroceryScanOpen(false)}
+          onSaved={refreshAfterReceiptSave}
+          homeCurrency={homeCurrency}
+        />
+
+        <SettingsDialog
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+          getToken={getToken}
+          homeCurrency={homeCurrency}
+          onSaved={(currency) => {
+            setHomeCurrency(currency)
+            void loadGroceries()
+          }}
         />
 
         <StoreDialog

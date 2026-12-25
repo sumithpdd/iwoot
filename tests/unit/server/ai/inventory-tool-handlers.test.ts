@@ -64,6 +64,26 @@ vi.mock("@/lib/server/resale/have-products", () => ({
   upsertHaveProduct: vi.fn(),
 }))
 
+vi.mock("@/lib/server/groceries", () => ({
+  answerGroceryPriceQuery: vi.fn(),
+  groceryHistoryForUser: vi.fn(),
+  groceryOverview: vi.fn(),
+  grocerySpendSummary: vi.fn(),
+  prepareReceiptForSave: vi.fn(),
+  readUserSettings: vi.fn(),
+  saveUserSettings: vi.fn(),
+}))
+
+vi.mock("@/lib/server/ai/grocery-receipt-parse", () => ({
+  loadReceiptImageBytes: vi.fn(),
+  parseGroceryReceiptImage: vi.fn(),
+}))
+
+vi.mock("@/lib/server/repositories/receipts.repository", () => ({
+  createReceiptDoc: vi.fn(),
+  listReceiptsByUser: vi.fn(),
+}))
+
 vi.mock("@/lib/server/resale/record-live-listing", () => ({
   LIVE_LISTING_PLATFORMS: ["Gumtree", "Shpock", "eBay", "Facebook", "Other"] as const,
   recordLiveListing: vi.fn(),
@@ -102,6 +122,15 @@ const REQUIRED_HANDLER_TOOLS = [
   "remove_product_media",
   "create_media_upload_session",
   "finalize_media_upload",
+  "get_user_settings",
+  "update_user_settings",
+  "list_grocery_receipts",
+  "get_grocery_price_history",
+  "grocery_spend_summary",
+  "ask_grocery_price",
+  "upsert_grocery_receipt",
+  "parse_grocery_receipt",
+  "list_store_visits",
 ] as const
 
 describe("createInventoryToolHandlers (architecture)", () => {

@@ -78,7 +78,9 @@ export default function ReceiptList({
               </div>
               <div className="flex justify-between text-sm font-semibold">
                 <span>Total:</span>
-                <span>£{receipt.totalAmount.toFixed(2)}</span>
+                <span>
+                  {receipt.homeCurrency || "GBP"} {receipt.totalAmount.toFixed(2)}
+                </span>
               </div>
               {receipt.notes && (
                 <p className="text-sm text-gray-600 mt-2">{receipt.notes}</p>
@@ -90,7 +92,7 @@ export default function ReceiptList({
                   rel="noreferrer"
                   className="inline-block text-sm text-blue-600 underline dark:text-blue-400"
                 >
-                  Invoice PDF
+                  {receipt.receiptFile?.toLowerCase().includes(".pdf") ? "Invoice PDF" : "Receipt file"}
                 </a>
               )}
             </div>

@@ -1,6 +1,7 @@
 import admin from "firebase-admin"
 import { getAdminFirestore } from "@/lib/server/firebase-admin"
 import { Receipt } from "@/lib/types/receipt"
+import { stripUndefinedDeep } from "@/lib/utils/firestore-sanitize"
 
 const COLLECTION = "receipts"
 
@@ -38,11 +39,13 @@ export async function createReceiptDoc(
 ): Promise<string> {
   const db = getAdminFirestore()
   const now = new Date().toISOString()
-  const ref = await db.collection(COLLECTION).add({
-    ...data,
-    createdAt: now,
-    updatedAt: now,
-  })
+  const ref = await db.collection(COLLECTION).add(
+    stripUndefinedDeep({
+      ...data,
+      createdAt: now,
+      updatedAt: now,
+    })
+  )
   return ref.id
 }
 
@@ -52,11 +55,13 @@ export async function createReceiptDocWithId(
 ): Promise<string> {
   const db = getAdminFirestore()
   const now = new Date().toISOString()
-  await db.collection(COLLECTION).doc(receiptId).create({
-    ...data,
-    createdAt: now,
-    updatedAt: now,
-  })
+  await db.collection(COLLECTION).doc(receiptId).create(
+    stripUndefinedDeep({
+      ...data,
+      createdAt: now,
+      updatedAt: now,
+    })
+  )
   return receiptId
 }
 
@@ -65,7 +70,7 @@ export async function updateReceiptDoc(
   updates: Record<string, unknown>
 ): Promise<void> {
   const db = getAdminFirestore()
-  const payload: Record<string, unknown> = { ...updates }
+  const payload: Record<string, unknown> = stripUndefinedDeep({ ...updates })
   if (payload.storeId === null || payload.storeId === "") {
     payload.storeId = admin.firestore.FieldValue.delete()
   }

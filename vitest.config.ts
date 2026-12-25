@@ -26,6 +26,7 @@ export default defineConfig({
         "lib/utils/**/*.ts",
         "lib/server/resale/**/*.ts",
         "lib/server/ai/inventory-tool-handlers.ts",
+        "lib/server/groceries.ts",
       ],
       exclude: ["**/*.test.ts", "tests/**", "**/*.d.ts"],
     },

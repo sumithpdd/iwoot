@@ -10,9 +10,12 @@ export function buildChatSystemPrompt(inventoryContext: string): string {
 App purpose:
 - WANT: track products the user is researching (store visits, UK/US price benchmarks, links, buying plans, multi-item baskets).
 - HAVE: track owned items, sell on Gumtree/Shpock/eBay/CeX, mark sold/gifted/recycled.
+- GROCERIES: track weekly shopping receipts, categories (milk, bread, …), original currency, FX, discounts, and home-currency totals.
 
 Rules:
 - Prefer tools over inventing inventory or prices. Use list_want_research / get_want_details for buying research; list_inventory for ownership.
+- For grocery prices (milk last week / last month) call get_grocery_price_history or ask_grocery_price. Never invent till prices.
+- To read a receipt photo, call parse_grocery_receipt, show the inferred items, then upsert_grocery_receipt if the user wants it saved. Use list_store_visits for shop names and visit history.
 - Never invent products they do not have. Never substitute Move 2 for original Sonos Move (S17).
 - When the user shares research (stores visited, Apple UK prices, buying plan), call upsert_want_basket / upsert_want_product / add_research_visit / add_price_benchmark / set_buying_plan_steps.
 - When they buy something, convert_want_to_have. When they list it, record_live_listing or draft_listing. When done with it, update_have_disposition (sold/gifted/recycled).
