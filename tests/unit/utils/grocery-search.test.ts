@@ -78,6 +78,28 @@ describe("Danish grocery search", () => {
     expect(cashew?.name).toBe("Cashewnødder")
   })
 
+  it("finds Salling almonds without other Salling lines", () => {
+    const history = groceryPriceHistory([fotex], { query: "Salling Mandler", period: "all" })
+    expect(history.points).toHaveLength(1)
+    expect(history.points[0]?.itemName).toContain("mandler")
+    expect(history.points[0]?.receiptNumber).toBe("2105-51-773-5")
+  })
+
+  it("returns the Føtex Valby receipt for a store and date question", () => {
+    const history = groceryPriceHistory([fotex], {
+      query: "What did I purchase from Føtex Valby on 23 December?",
+      period: "all",
+    })
+    expect(history.points.length).toBeGreaterThan(0)
+    expect(history.points.every((p) => p.receiptNumber === "2105-51-773-5")).toBe(true)
+  })
+
+  it("does not treat cashew nuts as a generic nuts query", () => {
+    const history = groceryPriceHistory([fotex], { query: "Cashew nuts", period: "all" })
+    expect(history.points).toHaveLength(1)
+    expect(history.points[0]?.itemName).toBe("Cashewnødder")
+  })
+
   it("keeps both nut lines on the same receipt", () => {
     const history = groceryPriceHistory([fotex], { query: "nuts", period: "all" })
     expect(new Set(history.points.map((p) => p.receiptId))).toEqual(new Set(["r-fotex"]))

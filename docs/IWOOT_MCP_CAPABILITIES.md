@@ -4,7 +4,15 @@ Definitive tool reference for ChatGPT, Claude, and Cursor. Chat and MCP share `c
 
 Endpoint: `POST /api/mcp`. Setup: `docs/MCP.md`.
 
-MCP **cannot** read ChatGPT sandbox paths or `C:\Dropbox\_iwoot_Invoices`. Pass a direct HTTPS image URL, `data:` / base64, or use the signed upload workflow below.
+MCP **cannot** read ChatGPT sandbox paths or `C:\Dropbox\_iwoot_Invoices`. Pass a direct HTTPS image URL, `data:` / base64, a ChatGPT file object, or use the signed upload workflow below.
+
+ChatGPT file transfer, as documented by OpenAI and checked against this server’s tool metadata:
+
+- ChatGPT can inject `{ download_url, file_id, mime_type?, file_name? }` when the tool lists `file` in `_meta["openai/fileParams"]`.
+- `attach_product_image` and `upload_product_image` declare that file parameter. The schema requires `download_url` and `file_id`.
+- Base64 remains available for clients that can send it. It is not the ChatGPT attachment path.
+- Signed PUT (`prepare_image_upload` → HTTP PUT → `finalize_media_upload`) works for a client that can issue the PUT. ChatGPT chat itself was not live-tested in Phase 2; refresh the custom app after deploy and confirm in a new conversation.
+- Temporary OpenAI download URLs are fetched server-side and are not stored as the permanent image address.
 
 ## Upload workflow
 
@@ -90,4 +98,8 @@ Search `almonds` or `Mandler`. Search `nuts` returns almonds and cashews. Histor
 
 Unchanged: `draft_listing`, `record_live_listing`, `update_listing_status`, want research, brands, baskets, sell-compare. See `docs/MCP.md`.
 
-After deploy, refresh the ChatGPT custom app so new tools appear.
+Read-scoped tokens receive inventory, search, audit, receipt parse, and image list tools. Write tools stay hidden unless the token includes `write`.
+
+Schema validation errors are returned as MCP `isError` text, for example `Required at query`. Handler errors are JSON `{ ok: false, error }`.
+
+After deploy, refresh the ChatGPT custom app so new tools appear. Setup: `docs/CHATGPT_MCP_SETUP.md`.

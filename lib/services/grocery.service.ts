@@ -17,16 +17,26 @@ export interface GroceryOverview {
   shops: StoreInsight[]
 }
 
+export interface AiUsageClient {
+  inputTokens: number
+  outputTokens: number
+  totalTokens: number
+  estimatedCostUsd?: number | null
+  durationMs?: number
+  modelId?: string
+  success?: boolean
+}
+
 export interface GroceryReceiptScanResult {
   answer: string
   draft: Receipt
-  usage: { inputTokens: number; outputTokens: number; totalTokens: number }
+  usage: AiUsageClient
 }
 
 export interface GroceryPriceAnswer {
   answer: string
   facts: unknown
-  usage: { inputTokens: number; outputTokens: number; totalTokens: number }
+  usage: AiUsageClient
 }
 
 export class GroceryService {

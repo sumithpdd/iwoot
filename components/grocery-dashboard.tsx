@@ -13,8 +13,9 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import type { Receipt } from "@/lib/types/receipt"
-import type { GroceryOverview } from "@/lib/services/grocery.service"
+import type { AiUsageClient, GroceryOverview } from "@/lib/services/grocery.service"
 import { GroceryService } from "@/lib/services/grocery.service"
+import { formatAiUsageLine } from "@/lib/utils/ai-usage-format"
 import { formatMoney } from "@/lib/utils/currency"
 import { GROCERY_CATEGORIES } from "@/lib/utils/grocery-categories"
 import type { GroceryHistoryResult, GroceryPeriod } from "@/lib/utils/grocery-history"
@@ -61,6 +62,7 @@ export default function GroceryDashboard({
   const [history, setHistory] = useState<GroceryHistoryResult | null>(null)
   const [ask, setAsk] = useState("What was the price of milk last month?")
   const [answer, setAnswer] = useState("")
+  const [askUsage, setAskUsage] = useState<AiUsageClient | null>(null)
   const [busy, setBusy] = useState(false)
 
   const receipts = useMemo(() => overview?.receipts ?? [], [overview])
@@ -101,6 +103,7 @@ export default function GroceryDashboard({
     try {
       const result = await GroceryService.askPrice(getToken, ask)
       setAnswer(result.answer)
+      setAskUsage(result.usage)
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : "Could not look up price"
       toast({ title: "Error", description: msg, variant: "destructive" })
@@ -178,6 +181,9 @@ export default function GroceryDashboard({
             </Button>
           </div>
           {answer && <p className="text-sm text-gray-700 dark:text-gray-200">{answer}</p>}
+          {askUsage && (
+            <p className="text-xs text-muted-foreground">{formatAiUsageLine(askUsage)}</p>
+          )}
         </CardContent>
       </Card>
 

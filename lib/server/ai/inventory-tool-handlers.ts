@@ -571,13 +571,11 @@ export function createInventoryToolHandlers(uid: string) {
       base64?: string
       mimeType?: string
     }) => {
-      const parsed = await (async () => {
-        if (args.imageUrl || args.base64) {
-          const image = await loadReceiptImageBytes(args)
-          return parseGroceryReceiptImage(uid, image)
-        }
-        return null
-      })()
+      if (!args.imageUrl && !args.base64) {
+        return { ok: false as const, error: "Receipt image is required" }
+      }
+      const image = await loadReceiptImageBytes(args)
+      const parsed = await parseGroceryReceiptImage(uid, image)
       return {
         ok: true as const,
         saved: false,

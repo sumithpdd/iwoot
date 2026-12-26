@@ -10,6 +10,9 @@ import { parseEuropeanDecimal } from "@/lib/utils/european-decimal"
 import { normalizeGroceryCategory } from "@/lib/utils/grocery-categories"
 import { translateGroceryItemName } from "@/lib/utils/grocery-translate"
 import { assertSafeRemoteUrl } from "@/lib/utils/ssrf"
+import { previewBytesForModel } from "@/lib/server/image-process"
+import { assertImageOrPdfMagic } from "@/lib/utils/file-magic"
+import { withRetry } from "@/lib/utils/retry"
 
 export interface GroceryReceiptScanResult {
   answer: string
@@ -72,36 +75,34 @@ export async function loadReceiptImageBytes(params: {
   imageUrl?: string
   base64?: string
 }): Promise<{ buffer: Buffer; mimeType: string }> {
-  if (params.buffer) {
-    if (params.buffer.length > MAX_IMAGE_BYTES) {
+  const finish = async (buffer: Buffer, mimeType: string) => {
+    if (buffer.length > MAX_IMAGE_BYTES) {
       throw new Error("Receipt image must be less than 5MB")
     }
-    return {
-      buffer: params.buffer,
-      mimeType: params.mimeType || "image/jpeg",
-    }
+    assertImageOrPdfMagic(buffer, false)
+    return previewBytesForModel(buffer, mimeType)
+  }
+  if (params.buffer) {
+    return finish(params.buffer, params.mimeType || "image/jpeg")
   }
   if (params.base64) {
     const raw = params.base64.replace(/^data:[^;]+;base64,/, "")
     const buffer = Buffer.from(raw, "base64")
-    if (buffer.length > MAX_IMAGE_BYTES) {
-      throw new Error("Receipt image must be less than 5MB")
-    }
-    return { buffer, mimeType: params.mimeType || "image/jpeg" }
+    return finish(buffer, params.mimeType || "image/jpeg")
   }
   if (params.imageUrl) {
     const url = assertSafeRemoteUrl(params.imageUrl)
-    const res = await fetch(url)
-    if (!res.ok) throw new Error("Could not download receipt image")
+    const res = await withRetry(async () => {
+      const response = await fetch(url)
+      if (!response.ok) throw new Error("Could not download receipt image")
+      return response
+    })
     const mimeType = res.headers.get("content-type") || "image/jpeg"
-    if (!mimeType.startsWith("image/")) {
+    if (!mimeType.startsWith("image/") && mimeType !== "application/octet-stream") {
       throw new Error("Receipt URL must be an image")
     }
     const buffer = Buffer.from(await res.arrayBuffer())
-    if (buffer.length > MAX_IMAGE_BYTES) {
-      throw new Error("Receipt image must be less than 5MB")
-    }
-    return { buffer, mimeType }
+    return finish(buffer, mimeType)
   }
   throw new Error("Receipt image is required")
 }

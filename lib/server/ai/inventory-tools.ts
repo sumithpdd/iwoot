@@ -455,6 +455,14 @@ export function buildInventoryChatTools(uid: string) {
         imageUrls: z.array(z.string()).optional(),
         base64: z.string().optional(),
         mimeType: z.string().optional(),
+        file: z
+          .object({
+            download_url: z.string(),
+            file_id: z.string(),
+            mime_type: z.string().optional(),
+            file_name: z.string().optional(),
+          })
+          .optional(),
         tags: z.array(z.string()).optional(),
         mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
         description: z.string().optional(),
@@ -815,6 +823,14 @@ export function buildInventoryChatTools(uid: string) {
         imageUrl: z.string().optional(),
         base64: z.string().optional(),
         mimeType: z.string().optional(),
+        file: z
+          .object({
+            download_url: z.string(),
+            file_id: z.string(),
+            mime_type: z.string().optional(),
+            file_name: z.string().optional(),
+          })
+          .optional(),
         setPrimary: z.boolean().optional(),
         mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
       }),

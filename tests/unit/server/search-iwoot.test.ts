@@ -62,5 +62,15 @@ describe("searchIwoot", () => {
     expect(result.groceryIntent).toBe(true)
     expect(result.hits.some((h) => h.entityType === "grocery")).toBe(true)
     expect(result.hits.some((h) => h.entityType === "have")).toBe(false)
+    expect(result.hits.some((h) => h.source === "2105-51-773-5")).toBe(true)
+  })
+
+  it("returns the Føtex receipt for a store and date question", async () => {
+    const result = await searchIwoot(TEST_UID, {
+      query: "What did I purchase from Føtex Valby on 23 December?",
+    })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.hits.some((h) => h.source === "2105-51-773-5" || h.id === "r1")).toBe(true)
   })
 })

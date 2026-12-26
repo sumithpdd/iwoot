@@ -9,14 +9,19 @@ import {
   updateProductDoc,
 } from "@/lib/server/repositories/products.repository"
 import {
-  deleteImageByUrl,
-  uploadUserAsset,
+  deleteImageAndDerivatives,
+  uploadUserAssetDetailed,
   createSignedUploadUrl,
   type UserAssetKind,
 } from "@/lib/server/storage-admin"
+import {
+  isExternalImageUrl,
+  isTemporaryHostedFileUrl,
+  pickPrimaryProductImage,
+} from "@/lib/utils/product-thumbnail"
+import { withRetry } from "@/lib/utils/retry"
 import { getAdminFirestore } from "@/lib/server/firebase-admin"
 import { normalizeProductImages } from "@/lib/utils/product-images"
-import { pickPrimaryProductImage, isExternalImageUrl } from "@/lib/utils/product-thumbnail"
 import { isProductMediaCategory } from "@/lib/utils/product-media-categories"
 import { assertImageOrPdfMagic } from "@/lib/utils/file-magic"
 import { assertSafeRemoteUrl } from "@/lib/utils/ssrf"
@@ -79,12 +84,18 @@ async function bufferFromSource(
   }
 
   assertSafeRemoteUrl(source)
-  const res = await fetch(source, {
-    signal: AbortSignal.timeout(20000),
-    headers: { Accept: "image/*,application/pdf,*/*" },
-    redirect: "follow",
+  const res = await withRetry(async () => {
+    const response = await fetch(source, {
+      signal: AbortSignal.timeout(20000),
+      headers: {
+        Accept: "image/*,application/pdf,*/*",
+        "User-Agent": "IWOOT/1.0 (personal inventory; image import)",
+      },
+      redirect: "follow",
+    })
+    if (!response.ok) throw new Error(`Failed to download (${response.status})`)
+    return response
   })
-  if (!res.ok) throw new Error(`Failed to download (${res.status})`)
   const contentType = (res.headers.get("content-type") || "image/jpeg")
     .split(";")[0]
     .trim()
@@ -176,7 +187,7 @@ export async function attachProductImages(
         skipped.push(`${source.slice(0, 60)}… → duplicate checksum`)
         continue
       }
-      const url = await uploadUserAsset({
+      const stored = await uploadUserAssetDetailed({
         buffer,
         contentType,
         originalName,
@@ -185,20 +196,27 @@ export async function attachProductImages(
         productId: product.id,
       })
       const id = `media_${randomBytes(8).toString("hex")}`
+      const persistSourceUrl =
+        source.startsWith("http") && !isTemporaryHostedFileUrl(source) ? source : undefined
       added.push({
         id,
-        url,
+        url: stored.url,
+        thumbnailUrl: stored.thumbnailUrl,
+        originalUrl: stored.originalUrl,
+        originalMimeType: stored.originalMimeType,
         tags,
         mediaCategory: input.mediaCategory || "product_photo",
         description: input.description,
         visibility: input.visibility || "private",
-        mimeType: contentType,
+        mimeType: stored.mimeType,
         originalName,
         uploadedAt: new Date().toISOString(),
         source: input.source || "mcp",
-        sourceUrl: source.startsWith("http") ? source : undefined,
-        checksum: sum,
-        sizeBytes: buffer.length,
+        sourceUrl: persistSourceUrl,
+        checksum: stored.checksum || sum,
+        sizeBytes: stored.sizeBytes,
+        width: stored.width,
+        height: stored.height,
         isPrimary: false,
       })
       existingChecksums.add(sum)
@@ -267,6 +285,12 @@ export async function uploadProductImage(
     imageUrls?: string[]
     base64?: string
     mimeType?: string
+    file?: {
+      download_url: string
+      file_id: string
+      mime_type?: string
+      file_name?: string
+    }
     tags?: string[]
     mediaCategory?: ProductMediaCategory
     description?: string
@@ -287,6 +311,9 @@ export async function uploadProductImage(
     const mime = input.mimeType || "image/jpeg"
     urls.push(`data:${mime};base64,${input.base64.replace(/\s+/g, "")}`)
   }
+  if (input.file?.download_url?.trim()) {
+    urls.push(input.file.download_url.trim())
+  }
   return attachProductImages(uid, {
     query,
     imageUrls: urls,
@@ -295,7 +322,7 @@ export async function uploadProductImage(
     description: input.description,
     visibility: input.visibility,
     setPrimary: input.setPrimary,
-    source: input.source,
+    source: input.file ? "chatgpt_file" : input.source,
   })
 }
 
@@ -339,7 +366,7 @@ export async function uploadProductDocument(
     )
     const kind: UserAssetKind =
       contentType === "application/pdf" ? "receipts" : "images"
-    const url = await uploadUserAsset({
+    const stored = await uploadUserAssetDetailed({
       buffer,
       contentType,
       originalName: input.fileName || originalName,
@@ -349,16 +376,21 @@ export async function uploadProductDocument(
     })
     const entry: ProductImageEntry = {
       id: `media_${randomBytes(8).toString("hex")}`,
-      url,
+      url: stored.url,
+      thumbnailUrl: stored.thumbnailUrl,
+      originalUrl: stored.originalUrl,
+      originalMimeType: stored.originalMimeType,
       mediaCategory: input.mediaCategory || "invoice",
       description: input.description,
       visibility: "private",
-      mimeType: contentType,
+      mimeType: stored.mimeType,
       originalName: input.fileName || originalName,
       uploadedAt: new Date().toISOString(),
       source: input.source || "mcp",
-      checksum: checksum(buffer),
-      sizeBytes: buffer.length,
+      checksum: stored.checksum,
+      sizeBytes: stored.sizeBytes,
+      width: stored.width,
+      height: stored.height,
       tags: ["document"],
     }
     const docs = withIds(
@@ -376,7 +408,7 @@ export async function uploadProductDocument(
       ok: true as const,
       productId: product.id,
       mediaId: entry.id!,
-      url,
+      url: stored.url,
       mediaCategory: entry.mediaCategory,
     }
   } catch (e) {
@@ -511,7 +543,7 @@ export async function removeProductMedia(
   const doc = documents.find((i) => i.id === input.mediaId)
   if (!img && !doc) return { ok: false as const, error: "mediaId not found" }
 
-  const removedUrl = (img || doc)!.url
+  const removed = (img || doc)!
   images = images.filter((i) => i.id !== input.mediaId)
   documents = documents.filter((i) => i.id !== input.mediaId)
   if (images.length && !images.some((i) => i.isPrimary)) {
@@ -520,7 +552,12 @@ export async function removeProductMedia(
   await updateProductDoc(product.id, { images, documents })
   if (input.deleteStorageObject !== false) {
     try {
-      await deleteImageByUrl(removedUrl)
+      await deleteImageAndDerivatives({
+        url: removed.url,
+        thumbnailUrl: removed.thumbnailUrl,
+        originalUrl: removed.originalUrl,
+        userId: uid,
+      })
     } catch {
       /* still removed from product */
     }
@@ -555,7 +592,12 @@ export async function replaceProductImages(
     const existing = withIds(normalizeProductImages(product.images))
     for (const entry of existing) {
       try {
-        await deleteImageByUrl(entry.url)
+        await deleteImageAndDerivatives({
+          url: entry.url,
+          thumbnailUrl: entry.thumbnailUrl,
+          originalUrl: entry.originalUrl,
+          userId: uid,
+        })
       } catch {
         /* continue */
       }
@@ -652,6 +694,7 @@ export async function finalizeMediaUpload(
     storagePath: String(data.storagePath),
     userId: uid,
     contentType: String(data.contentType || "application/octet-stream"),
+    expectedProductId: String(data.productId),
   })
 
   const product = await getProductById(String(data.productId))
@@ -659,18 +702,48 @@ export async function finalizeMediaUpload(
     return { ok: false as const, error: "Product not found" }
   }
 
+  const existingImages = withIds(normalizeProductImages(product.images))
+  const existingDocs = withIds(
+    normalizeProductImages((product as { documents?: unknown }).documents)
+  )
+  const duplicate = [...existingImages, ...existingDocs].find(
+    (item) => item.checksum && item.checksum === finalized.checksum
+  )
+  if (duplicate) {
+    await ref.update({
+      finalized: true,
+      finalizedAt: new Date().toISOString(),
+      mediaId: duplicate.id,
+      url: duplicate.url,
+      duplicate: true,
+    })
+    return {
+      ok: true as const,
+      productId: product.id!,
+      mediaId: duplicate.id!,
+      url: duplicate.url,
+      duplicate: true,
+      asDocument: existingDocs.some((d) => d.id === duplicate.id),
+    }
+  }
+
   const entry: ProductImageEntry = {
     id: `media_${randomBytes(8).toString("hex")}`,
     url: finalized.url,
+    thumbnailUrl: finalized.thumbnailUrl,
+    originalUrl: finalized.originalUrl,
+    originalMimeType: finalized.originalMimeType,
     mediaCategory: (data.mediaCategory as ProductMediaCategory) || "product_photo",
     description: input.description,
     visibility: "private",
-    mimeType: String(data.contentType),
+    mimeType: finalized.mimeType,
     originalName: String(data.fileName || "upload"),
     uploadedAt: new Date().toISOString(),
     source: "mcp_upload_session",
     checksum: finalized.checksum,
     sizeBytes: finalized.sizeBytes,
+    width: finalized.width,
+    height: finalized.height,
     tags: input.tags || [],
     isPrimary: false,
   }
@@ -788,7 +861,7 @@ export async function cacheExternalProductImages(
     if (!isExternalImageUrl(img.url)) continue
     try {
       const { buffer, contentType, originalName } = await bufferFromSource(img.url, false)
-      const url = await uploadUserAsset({
+      const stored = await uploadUserAssetDetailed({
         buffer,
         contentType,
         originalName,
@@ -799,10 +872,15 @@ export async function cacheExternalProductImages(
       next[i] = {
         ...img,
         sourceUrl: img.sourceUrl || img.url,
-        url,
-        mimeType: contentType,
-        checksum: checksum(buffer),
-        sizeBytes: buffer.length,
+        url: stored.url,
+        thumbnailUrl: stored.thumbnailUrl,
+        originalUrl: stored.originalUrl,
+        originalMimeType: stored.originalMimeType,
+        mimeType: stored.mimeType,
+        checksum: stored.checksum,
+        sizeBytes: stored.sizeBytes,
+        width: stored.width,
+        height: stored.height,
         uploadedAt: img.uploadedAt || new Date().toISOString(),
         source: img.source || "url_cache",
       }
@@ -861,4 +939,53 @@ export async function auditProductImages(
     }
   }
   return { ok: true as const, count: rows.length, products: rows }
+}
+
+/** Browser URL import: download, validate bytes, store preview + thumbnail. */
+export async function importUserAssetFromUrl(
+  uid: string,
+  input: {
+    url: string
+    folder: "products" | "receipts"
+    productId?: string
+    receiptId?: string
+  }
+) {
+  const source = input.url.trim()
+  if (!source) return { ok: false as const, error: "url is required" }
+  if (!input.productId && !input.receiptId) {
+    return { ok: false as const, error: "productId or receiptId is required" }
+  }
+  if (input.productId) {
+    const product = await getProductById(input.productId)
+    // New products allocate a client entity id before the Firestore doc exists.
+    if (product && product.userId !== uid) {
+      return { ok: false as const, error: "Product not found" }
+    }
+  }
+  try {
+    const { buffer, contentType, originalName } = await bufferFromSource(
+      source,
+      input.folder === "receipts"
+    )
+    const stored = await uploadUserAssetDetailed({
+      buffer,
+      contentType,
+      originalName,
+      userId: uid,
+      kind: input.folder === "receipts" ? "receipts" : "images",
+      productId: input.productId,
+      receiptId: input.receiptId,
+    })
+    return {
+      ok: true as const,
+      ...stored,
+      sourceUrl: source.startsWith("http") && !isTemporaryHostedFileUrl(source) ? source : undefined,
+    }
+  } catch (e) {
+    return {
+      ok: false as const,
+      error: e instanceof Error ? e.message : "Could not import image URL",
+    }
+  }
 }

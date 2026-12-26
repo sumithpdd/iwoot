@@ -78,6 +78,17 @@ Unknown purchase/receipt dates stay unknown. They are never filled with today’
 6. MCP + API docs, changelog, tests A–G, `npm test && npm run typecheck && npm run build`.
 7. Dry-run migration only. No production writes without approval.
 
+## Phase 2 — deployment, live validation, data quality
+
+Phase 2 keeps production inventory unchanged until the owner approves corrections.
+
+- Authenticated UI: login, dashboard, groceries, receipt line edit, product history, image controls, mobile header.
+- Image pipeline: Sharp thumbnails, HEIC preview, optimisation, magic-byte checks, provenance, duplicate checksum, signed URL expiry, upload retry.
+- MCP protocol: Streamable HTTP `tools/list` and `tools/call` against `/api/mcp`. ChatGPT file transfer uses `_meta["openai/fileParams"]` with a temporary `download_url`. Direct attachment bytes and browser-style signed PUT are not assumed for every ChatGPT session.
+- ChatGPT refresh steps: `docs/CHATGPT_MCP_SETUP.md`.
+- Production validation: `docs/PRODUCTION_VALIDATION_REPORT.md`.
+- Production data corrections, Sonos purchase-group writes, and destructive migrations wait for explicit approval.
+
 ## Constraints
 
 - Do not mutate production Firestore/Storage from this upgrade unless the user approves.

@@ -47,8 +47,8 @@ export function reconcileReceipt(
   const linkedOrCreatedCount = items.filter((item) =>
     ["linked", "created"].includes(item.reconciliationStatus || "")
   ).length
-  const unresolvedCount = items.filter((item) =>
-    ["needs_review", "extracted"].includes(item.reconciliationStatus || "extracted")
+  const unresolvedCount = items.filter(
+    (item) => item.reconciliationStatus === "needs_review"
   ).length
 
   const productLines = items.filter(

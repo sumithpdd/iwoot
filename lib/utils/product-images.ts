@@ -57,6 +57,12 @@ function copyMediaMeta(
   if (width !== undefined) to.width = width
   const height = optionalNumber(from.height)
   if (height !== undefined) to.height = height
+  const thumbnailUrl = optionalString(from.thumbnailUrl)
+  if (thumbnailUrl) to.thumbnailUrl = thumbnailUrl
+  const originalUrl = optionalString(from.originalUrl)
+  if (originalUrl) to.originalUrl = originalUrl
+  const originalMimeType = optionalString(from.originalMimeType)
+  if (originalMimeType) to.originalMimeType = originalMimeType
 }
 
 /**

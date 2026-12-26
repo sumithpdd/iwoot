@@ -955,8 +955,8 @@ export default function ProductDialog({
 
       <div className="space-y-2 pt-2">
         <p className="text-xs text-muted-foreground sm:text-sm">
-          <span className="font-medium text-foreground">Photos:</span> the first image is the main thumbnail in your
-          list. Add shots of condition, serial number, and box — buyers expect these on resale sites.
+          <span className="font-medium text-foreground">Photos:</span> the primary product photo is the card thumbnail.
+          Add shots of condition, serial number, and box — buyers expect these on resale sites.
         </p>
         <ImageUpload
           images={imageEntries}
@@ -1077,7 +1077,7 @@ export default function ProductDialog({
           <Tabs defaultValue="details" className="flex min-h-0 flex-1 flex-col overflow-hidden px-6">
             <TabsList className="grid w-full shrink-0 grid-cols-2">
               <TabsTrigger value="details">Details</TabsTrigger>
-              <TabsTrigger value="history">Price history</TabsTrigger>
+              <TabsTrigger value="history">History</TabsTrigger>
             </TabsList>
             <TabsContent
               value="details"
@@ -1095,6 +1095,42 @@ export default function ProductDialog({
               value="history"
               className="mt-4 min-h-0 flex-1 overflow-y-auto overscroll-contain pb-6 data-[state=inactive]:hidden"
             >
+              <div className="mb-6 space-y-3 rounded-md border p-3 text-sm">
+                <p>
+                  <span className="font-medium">Purchase date: </span>
+                  {product.dateUnknown || !product.date ? "unknown" : product.date}
+                </p>
+                {product.type === "have" && (
+                  <>
+                    <p>
+                      <span className="font-medium">Warranty expiry: </span>
+                      {product.warrantyExpiry || "not recorded"}
+                    </p>
+                    <p>
+                      <span className="font-medium">Warranty registered: </span>
+                      {product.warrantyRegistered ? "yes" : "not recorded"}
+                    </p>
+                  </>
+                )}
+                <div>
+                  <p className="font-medium">History events</p>
+                  {(product.historyEvents || []).length === 0 ? (
+                    <p className="text-muted-foreground">No history events recorded yet.</p>
+                  ) : (
+                    <ul className="mt-2 space-y-2">
+                      {(product.historyEvents || []).map((event) => (
+                        <li key={event.id} className="rounded border px-2 py-1">
+                          <div className="font-medium">{event.type}</div>
+                          <div>{event.summary}</div>
+                          <div className="text-xs text-muted-foreground">
+                            {event.at} · {event.source}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
               {product.id && (
                 <PriceHistoryComponent
                   productId={product.id}

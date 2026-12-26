@@ -12,6 +12,7 @@ import {
 } from "@/lib/server/gemini-model"
 import { buildProductAssistPrompt } from "@/lib/server/ai/product-assist-prompt"
 import { DEMO_PRODUCT_ASSIST_FIELDS } from "@/lib/server/ai/demo-fixtures"
+import { buildAiUsage } from "@/lib/server/ai-usage"
 
 export const runtime = "nodejs"
 
@@ -79,15 +80,21 @@ export async function POST(request: Request) {
   const current = body.currentValues ?? {}
   const grounding = pickGrounding(current)
 
+  const modelId = getGeminiModelId()
   if (!hasGeminiApiKey()) {
     return Response.json({
       ...DEMO_PRODUCT_ASSIST_FIELDS,
-      usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+      usage: buildAiUsage({
+        modelId,
+        durationMs: 0,
+        success: true,
+        cached: true,
+      }),
     })
   }
 
   const { summaryForPrompt } = await gatherCatalogHints(current)
-  const modelId = getGeminiModelId()
+  const started = Date.now()
 
   try {
     const { text, usage } = await generateText({
@@ -101,12 +108,21 @@ export async function POST(request: Request) {
       }),
     })
 
-    console.info("[product-assist] usage", {
-      uid,
+    const usageSnap = buildAiUsage({
       modelId,
       inputTokens: usage?.inputTokens,
       outputTokens: usage?.outputTokens,
       totalTokens: usage?.totalTokens,
+      durationMs: Date.now() - started,
+      success: true,
+    })
+    console.info("[product-assist] usage", {
+      uid,
+      modelId,
+      inputTokens: usageSnap.inputTokens,
+      outputTokens: usageSnap.outputTokens,
+      totalTokens: usageSnap.totalTokens,
+      estimatedCostUsd: usageSnap.estimatedCostUsd,
     })
 
     const cleaned = text
@@ -120,11 +136,7 @@ export async function POST(request: Request) {
 
     return Response.json({
       fields,
-      usage: {
-        inputTokens: usage?.inputTokens ?? 0,
-        outputTokens: usage?.outputTokens ?? 0,
-        totalTokens: usage?.totalTokens ?? 0,
-      },
+      usage: usageSnap,
     })
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Generation failed"

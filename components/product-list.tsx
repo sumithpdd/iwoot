@@ -23,7 +23,7 @@ import { format, parseISO } from "date-fns"
 import Image from "next/image"
 import { WebsiteLinkPreview } from "@/components/website-link-preview"
 import { normalizeProductImages } from "@/lib/utils/product-images"
-import { pickPrimaryProductImage } from "@/lib/utils/product-thumbnail"
+import { pickPrimaryProductImage, productImageDisplaySrc } from "@/lib/utils/product-thumbnail"
 import { ProductDescriptionDisplay } from "@/components/product-description-display"
 import { WantPriceResearchBadge } from "@/components/want-research-panel"
 import { getListingPlatforms, getListingStatus } from "@/lib/utils/product-listing"
@@ -208,7 +208,7 @@ export default function ProductList({
                           title={[...(im.tags || [])].join(", ") || product.name}
                         >
                           <Image
-                            src={im.url}
+                            src={productImageDisplaySrc(im)}
                             alt={product.name}
                             fill
                             className="object-cover"
@@ -427,7 +427,7 @@ export default function ProductList({
             <>
               <div className="relative w-full h-56 bg-gradient-to-br from-gray-100 to-gray-200 dark:from-gray-800 dark:to-gray-900 overflow-hidden">
                 <Image
-                  src={primary.url}
+                  src={productImageDisplaySrc(primary)}
                   alt={product.name}
                   fill
                   className="object-cover group-hover:scale-110 transition-transform duration-500"
@@ -449,7 +449,7 @@ export default function ProductList({
                       title={(im.tags || []).join(", ") || `Photo ${idx + 1}`}
                     >
                       <Image
-                        src={im.url}
+                        src={productImageDisplaySrc(im)}
                         alt=""
                         fill
                         className="object-cover"

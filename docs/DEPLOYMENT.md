@@ -126,12 +126,18 @@ Every push to your main branch will trigger a new deployment automatically.
 ## Post-Deployment Checklist
 
 - [ ] Environment variables added to Vercel
-- [ ] Firebase Security Rules configured
-- [ ] Firebase Storage Rules configured
+- [ ] `NEXT_PUBLIC_APP_URL=https://iwoot.vercel.app` set for MCP OAuth issuer
+- [ ] `GEMINI_INPUT_USD_PER_MILLION` and `GEMINI_OUTPUT_USD_PER_MILLION` set only when the account rates are known; otherwise the UI shows cost as unavailable
+- [ ] Firebase Security Rules configured (deny-all client access)
+- [ ] Firebase Storage Rules configured (deny-all client access)
 - [ ] Test authentication (login/signup)
 - [ ] Test product creation
-- [ ] Test image upload
+- [ ] Test image upload, thumbnail, and HEIC preview
+- [ ] Confirm `POST /api/mcp` `tools/list` includes `search_iwoot` and `prepare_image_upload`
+- [ ] Refresh the ChatGPT custom app (`docs/CHATGPT_MCP_SETUP.md`)
 - [ ] Verify Firebase Analytics (if enabled)
+
+Production data migrations and catalogue corrections are not applied by deploy. See `docs/PRODUCTION_VALIDATION_REPORT.md`.
 
 ## Custom Domain (Optional)
 
@@ -183,7 +189,15 @@ NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your_project_id.firebasestorage.app
 NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
 NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
 NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=your_measurement_id
+NEXT_PUBLIC_APP_URL=https://iwoot.vercel.app
+FIREBASE_SERVICE_ACCOUNT_JSON=...
+GOOGLE_GENERATIVE_AI_API_KEY=...
+GEMINI_MODEL=gemini-flash-latest
+GEMINI_INPUT_USD_PER_MILLION=
+GEMINI_OUTPUT_USD_PER_MILLION=
 ```
+
+Leave the Gemini USD rates empty until the billed rates are known. Empty rates must not be treated as zero cost.
 
 ## Vercel CLI Commands
 

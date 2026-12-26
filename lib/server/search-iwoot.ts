@@ -3,8 +3,10 @@ import { listProductsByUser } from "@/lib/server/repositories/products.repositor
 import { listReceiptsByUser } from "@/lib/server/repositories/receipts.repository"
 import { listStoresByUser } from "@/lib/server/repositories/stores.repository"
 import { listBrandsByUser } from "@/lib/server/repositories/brands.repository"
-import { groceryPriceHistory } from "@/lib/utils/grocery-history"
-import { grocerySearchNeedles } from "@/lib/utils/grocery-categories"
+import {
+  groceryPriceHistory,
+  receiptMatchesGroceryQuery,
+} from "@/lib/utils/grocery-history"
 import { htmlToPlainText } from "@/lib/utils/html-plain-text"
 import type { HaveProduct, Product } from "@/lib/types/product"
 
@@ -192,24 +194,18 @@ export async function searchIwoot(
         entityType: "grocery",
         id: `${point.receiptId}:${point.itemName}`,
         title: point.itemNameEn || point.itemName,
-        evidence: `${point.itemName}${point.itemNameEn ? ` / ${point.itemNameEn}` : ""}`,
+        evidence: `${point.itemName}${point.itemNameEn ? ` / ${point.itemNameEn}` : ""} · receipt ${point.receiptNumber || point.receiptId}`,
         date: point.receiptDate,
         amount: point.discountedPrice,
         currency: point.originalCurrency,
-        source: point.receiptId,
+        source: point.receiptNumber || point.receiptId,
       })
     }
   }
 
   if (types.has("receipt")) {
-    const needles = grocerySearchNeedles(query)
     for (const receipt of receipts) {
-      const hay = `${receipt.storeName} ${receipt.receiptNumber} ${receipt.notes || ""}`.toLowerCase()
-      const lineHit = (receipt.items || []).some((item) => {
-        const line = `${item.name || ""} ${item.nameEn || ""} ${(item.aliases || []).join(" ")}`.toLowerCase()
-        return needles.some((n) => line.includes(n))
-      })
-      if (hay.includes(query.toLowerCase()) || lineHit) {
+      if (receiptMatchesGroceryQuery(receipt, query)) {
         hits.push({
           entityType: "receipt",
           id: receipt.id!,

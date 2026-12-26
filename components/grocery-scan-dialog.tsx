@@ -20,6 +20,8 @@ import { formatMoney } from "@/lib/utils/currency"
 import { groceryItemDisplayName } from "@/lib/utils/grocery-translate"
 import { newClientEntityId } from "@/lib/utils/client-entity-id"
 import { uploadImagesViaApi } from "@/lib/api/storage-client"
+import { formatAiUsageLine } from "@/lib/utils/ai-usage-format"
+import type { AiUsageClient } from "@/lib/services/grocery.service"
 
 interface GroceryScanDialogProps {
   open: boolean
@@ -41,11 +43,15 @@ export default function GroceryScanDialog({
   const [answer, setAnswer] = useState("")
   const [draft, setDraft] = useState<Receipt | null>(null)
   const [file, setFile] = useState<File | null>(null)
+  const [usage, setUsage] = useState<AiUsageClient | null>(null)
+  const [status, setStatus] = useState<"idle" | "reading" | "ready" | "failed">("idle")
 
   const reset = () => {
     setAnswer("")
     setDraft(null)
     setFile(null)
+    setUsage(null)
+    setStatus("idle")
   }
 
   const handleFile = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -54,12 +60,16 @@ export default function GroceryScanDialog({
     if (!next) return
     setBusy(true)
     setFile(next)
+    setStatus("reading")
     try {
       const result = await GroceryService.scanReceipt(getToken, next)
       setAnswer(result.answer)
       setDraft(result.draft)
+      setUsage(result.usage)
+      setStatus("ready")
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : "Could not read receipt"
+      setStatus("failed")
       toast({ title: "Scan failed", description: msg, variant: "destructive" })
     } finally {
       setBusy(false)
@@ -117,8 +127,19 @@ export default function GroceryScanDialog({
             {homeCurrency}. ChatGPT, Claude, or Cursor can do the same through MCP.
           </DialogDescription>
         </DialogHeader>
-        <Input type="file" accept="image/*" onChange={(e) => void handleFile(e)} disabled={busy} />
+        <Input
+          type="file"
+          accept="image/*,image/heic,image/heif,.heic"
+          onChange={(e) => void handleFile(e)}
+          disabled={busy}
+        />
         {busy && <p className="text-sm text-muted-foreground">Reading receipt…</p>}
+        {status !== "idle" && (
+          <p className="text-xs text-muted-foreground">
+            Status: {status}
+            {usage ? ` · ${formatAiUsageLine(usage)}` : ""}
+          </p>
+        )}
         {answer && <p className="text-sm">{answer}</p>}
         {draft && draft.items.length > 0 && (
           <div className="space-y-3">

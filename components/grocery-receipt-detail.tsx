@@ -16,6 +16,7 @@ import { reconcileReceipt } from "@/lib/utils/receipt-reconciliation"
 import { Input } from "@/components/ui/input"
 import { ReceiptService } from "@/lib/services/receipt.service"
 import { useState } from "react"
+import { formatAiUsageLine } from "@/lib/utils/ai-usage-format"
 
 interface GroceryReceiptDetailProps {
   receipt: Receipt | null
@@ -102,14 +103,9 @@ export default function GroceryReceiptDetail({
               <span>{recon.processingStatus}</span>
             </div>
             {receipt.lastAiUsage && (
-              <div className="flex justify-between">
-                <span>AI tokens</span>
-                <span>
-                  {receipt.lastAiUsage.totalTokens}
-                  {receipt.lastAiUsage.estimatedCostUsd != null
-                    ? ` · ~$${receipt.lastAiUsage.estimatedCostUsd}`
-                    : ""}
-                </span>
+              <div className="flex justify-between gap-3">
+                <span>AI usage</span>
+                <span className="text-right">{formatAiUsageLine(receipt.lastAiUsage)}</span>
               </div>
             )}
             {(receipt.discountOriginal ?? 0) > 0 && (

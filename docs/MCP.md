@@ -22,6 +22,8 @@ ChatGPT Apps / custom MCP **do not** accept a static `Authorization: Bearer` hea
 4. Authentication: **OAuth** (not “no authentication”).
 5. Continue → browser opens `/oauth/authorize` → sign in to IWOOT → **Allow access**.
 
+Refresh steps for an existing ChatGPT app: `docs/CHATGPT_MCP_SETUP.md`.
+
 Discovery endpoints (no auth):
 
 | URL | Role |

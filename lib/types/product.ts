@@ -59,6 +59,11 @@ export interface ProductImageEntry {
   sourceUrl?: string
   width?: number
   height?: number
+  /** Browser-sized card thumbnail generated at upload time */
+  thumbnailUrl?: string
+  /** Original HEIC (or other) bytes retained after preview conversion */
+  originalUrl?: string
+  originalMimeType?: string
 }
 
 export type ProductHistoryEventType =

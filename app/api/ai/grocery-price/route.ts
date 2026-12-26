@@ -11,6 +11,7 @@ import {
 } from "@/lib/server/gemini-model"
 import { answerGroceryPriceQuery } from "@/lib/server/groceries"
 import { buildGroceryPricePrompt } from "@/lib/server/ai/grocery-price-prompt"
+import { buildAiUsage } from "@/lib/server/ai-usage"
 
 export const runtime = "nodejs"
 
@@ -45,35 +46,46 @@ export async function POST(request: Request) {
     },
   }
 
+  const modelId = getGeminiModelId()
   if (!hasGeminiApiKey()) {
     return Response.json({
       answer: facts.summary,
       facts: payloadFacts,
-      usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+      usage: buildAiUsage({
+        modelId,
+        durationMs: 0,
+        success: true,
+        cached: true,
+      }),
     })
   }
 
-  const modelId = getGeminiModelId()
+  const started = Date.now()
   try {
     const { text, usage } = await generateText({
       model: google(modelId),
       prompt: buildGroceryPricePrompt(JSON.stringify(payloadFacts), query),
     })
-    console.info("[grocery-price] usage", {
-      uid,
+    const usageSnap = buildAiUsage({
       modelId,
       inputTokens: usage?.inputTokens,
       outputTokens: usage?.outputTokens,
       totalTokens: usage?.totalTokens,
+      durationMs: Date.now() - started,
+      success: true,
+    })
+    console.info("[grocery-price] usage", {
+      uid,
+      modelId,
+      inputTokens: usageSnap.inputTokens,
+      outputTokens: usageSnap.outputTokens,
+      totalTokens: usageSnap.totalTokens,
+      estimatedCostUsd: usageSnap.estimatedCostUsd,
     })
     return Response.json({
       answer: text.trim() || facts.summary,
       facts: payloadFacts,
-      usage: {
-        inputTokens: usage?.inputTokens ?? 0,
-        outputTokens: usage?.outputTokens ?? 0,
-        totalTokens: usage?.totalTokens ?? 0,
-      },
+      usage: usageSnap,
     })
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Generation failed"
@@ -81,7 +93,11 @@ export async function POST(request: Request) {
     return Response.json({
       answer: facts.summary,
       facts: payloadFacts,
-      usage: { inputTokens: 0, outputTokens: 0, totalTokens: 0 },
+      usage: buildAiUsage({
+        modelId,
+        durationMs: Date.now() - started,
+        success: false,
+      }),
     })
   }
 }

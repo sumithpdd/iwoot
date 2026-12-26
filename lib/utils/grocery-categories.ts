@@ -127,6 +127,31 @@ const SEARCH_STOPWORDS = new Set([
   "paid",
   "show",
   "find",
+  "from",
+  "january",
+  "february",
+  "march",
+  "april",
+  "may",
+  "june",
+  "july",
+  "august",
+  "september",
+  "october",
+  "november",
+  "december",
+  "jan",
+  "feb",
+  "mar",
+  "apr",
+  "jun",
+  "jul",
+  "aug",
+  "sep",
+  "sept",
+  "oct",
+  "nov",
+  "dec",
 ])
 
 const SYNONYM_GROUPS: string[][] = [
@@ -140,15 +165,102 @@ const SYNONYM_GROUPS: string[][] = [
   ["potatoes", "potato", "kartofler", "kartoffel"],
   ["cheese", "ost"],
   ["yoghurt", "yogurt"],
+  ["føtex", "fotex", "foetex"],
 ]
 
-function tokenizeGroceryQuery(query: string): string[] {
+const MONTHS: Record<string, number> = {
+  january: 1,
+  jan: 1,
+  february: 2,
+  feb: 2,
+  march: 3,
+  mar: 3,
+  april: 4,
+  apr: 4,
+  may: 5,
+  june: 6,
+  jun: 6,
+  july: 7,
+  jul: 7,
+  august: 8,
+  aug: 8,
+  september: 9,
+  sep: 9,
+  sept: 9,
+  october: 10,
+  oct: 10,
+  november: 11,
+  nov: 11,
+  december: 12,
+  dec: 12,
+}
+
+export interface GroceryQueryDate {
+  year?: number
+  month: number
+  day: number
+}
+
+export function parseGroceryQueryDate(query: string): GroceryQueryDate | null {
+  const iso = query.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/)
+  if (iso) {
+    return { year: Number(iso[1]), month: Number(iso[2]), day: Number(iso[3]) }
+  }
+  const dmy = query.match(/\b(\d{1,2})[./-](\d{1,2})(?:[./-](20\d{2}))?\b/)
+  if (dmy) {
+    return {
+      day: Number(dmy[1]),
+      month: Number(dmy[2]),
+      year: dmy[3] ? Number(dmy[3]) : undefined,
+    }
+  }
+  const named = query
+    .toLowerCase()
+    .match(
+      /\b(\d{1,2})(?:st|nd|rd|th)?\s+(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)(?:\s+(20\d{2}))?\b/
+    )
+  if (named) {
+    return {
+      day: Number(named[1]),
+      month: MONTHS[named[2]],
+      year: named[3] ? Number(named[3]) : undefined,
+    }
+  }
+  const namedFirst = query
+    .toLowerCase()
+    .match(
+      /\b(january|jan|february|feb|march|mar|april|apr|may|june|jun|july|jul|august|aug|september|sept|sep|october|oct|november|nov|december|dec)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(20\d{2}))?\b/
+    )
+  if (namedFirst) {
+    return {
+      month: MONTHS[namedFirst[1]],
+      day: Number(namedFirst[2]),
+      year: namedFirst[3] ? Number(namedFirst[3]) : undefined,
+    }
+  }
+  return null
+}
+
+export function receiptDateMatchesQuery(
+  receiptDate: string,
+  parsed: GroceryQueryDate
+): boolean {
+  const d = new Date(receiptDate)
+  if (Number.isNaN(d.getTime())) return false
+  if (d.getUTCDate() !== parsed.day || d.getUTCMonth() + 1 !== parsed.month) {
+    return false
+  }
+  if (parsed.year && d.getUTCFullYear() !== parsed.year) return false
+  return true
+}
+
+export function tokenizeGroceryQuery(query: string): string[] {
   return query
     .trim()
     .toLowerCase()
     .split(/[^a-z0-9æøåäöüß]+/i)
     .map((t) => t.trim())
-    .filter((t) => t.length >= 2 && !SEARCH_STOPWORDS.has(t))
+    .filter((t) => t.length >= 2 && !SEARCH_STOPWORDS.has(t) && !/^\d+$/.test(t))
 }
 
 export function grocerySearchNeedles(query: string): string[] {
@@ -172,7 +284,10 @@ export function grocerySearchNeedles(query: string): string[] {
     }
   }
 
-  if ([...needles].some((n) => n === "nuts" || n === "nødder" || n === "nodder")) {
+  const nutOnly =
+    tokens.length === 1 &&
+    (tokens[0] === "nuts" || tokens[0] === "nut" || tokens[0] === "nødder" || tokens[0] === "nodder")
+  if (nutOnly) {
     needles.add("almonds")
     needles.add("mandler")
     needles.add("cashew")

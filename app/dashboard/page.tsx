@@ -333,17 +333,17 @@ export default function DashboardPage() {
       <AiChatPanel />
       <nav className="bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg border-b border-gray-200/50 dark:border-gray-700/50 shadow-sm sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex justify-between h-16">
+          <div className="flex min-h-16 flex-wrap items-center justify-between gap-2 py-2">
             <div className="flex items-center">
               <h1 className="text-2xl font-bold bg-gradient-to-r from-blue-600 to-purple-600 bg-clip-text text-transparent">
                 IWOOT
               </h1>
             </div>
-            <div className="flex items-center space-x-3">
+            <div className="flex flex-wrap items-center gap-1 sm:gap-2">
               <Link href="/sell-compare">
                 <Button variant="ghost" size="sm" className="hover:bg-gray-100 dark:hover:bg-gray-700">
-                  <Scale className="mr-2 h-4 w-4" />
-                  Sell compare
+                  <Scale className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Sell compare</span>
                 </Button>
               </Link>
               <Link href="/mcp">
@@ -357,13 +357,13 @@ export default function DashboardPage() {
                 onClick={() => setSettingsOpen(true)}
                 className="hover:bg-gray-100 dark:hover:bg-gray-700"
               >
-                <Settings className="mr-2 h-4 w-4" />
-                Settings
+                <Settings className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Settings</span>
               </Button>
               <Link href="/admin">
                 <Button variant="ghost" size="sm" className="hover:bg-gray-100 dark:hover:bg-gray-700">
-                  <Settings className="mr-2 h-4 w-4" />
-                  Admin
+                  <Settings className="h-4 w-4 sm:mr-2" />
+                  <span className="hidden sm:inline">Admin</span>
                 </Button>
               </Link>
               <Button 
@@ -372,8 +372,8 @@ export default function DashboardPage() {
                 onClick={signOut}
                 className="hover:bg-red-50 hover:text-red-600 dark:hover:bg-red-900/20 dark:hover:text-red-400"
               >
-                <LogOut className="mr-2 h-4 w-4" />
-                Sign Out
+                <LogOut className="h-4 w-4 sm:mr-2" />
+                <span className="hidden sm:inline">Sign Out</span>
               </Button>
             </div>
           </div>

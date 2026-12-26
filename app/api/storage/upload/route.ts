@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server"
 import { getUidFromRequest, unauthorized, badRequest } from "@/lib/server/require-auth"
-import { uploadUserAsset, type UserAssetKind } from "@/lib/server/storage-admin"
+import { uploadUserAssetDetailed, type UserAssetKind } from "@/lib/server/storage-admin"
 
 export const runtime = "nodejs"
+export const maxDuration = 60
 
 export async function POST(request: Request) {
   const uid = await getUidFromRequest(request)
@@ -52,7 +53,7 @@ export async function POST(request: Request) {
   const contentType = file.type || "application/octet-stream"
 
   try {
-    const url = await uploadUserAsset({
+    const stored = await uploadUserAssetDetailed({
       buffer,
       contentType,
       originalName: name,
@@ -61,7 +62,17 @@ export async function POST(request: Request) {
       productId,
       receiptId,
     })
-    return NextResponse.json({ url })
+    return NextResponse.json({
+      url: stored.url,
+      thumbnailUrl: stored.thumbnailUrl,
+      originalUrl: stored.originalUrl,
+      mimeType: stored.mimeType,
+      originalMimeType: stored.originalMimeType,
+      checksum: stored.checksum,
+      sizeBytes: stored.sizeBytes,
+      width: stored.width,
+      height: stored.height,
+    })
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Upload failed"
     return NextResponse.json({ error: msg }, { status: 400 })

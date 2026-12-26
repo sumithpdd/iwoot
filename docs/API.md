@@ -38,7 +38,9 @@ Server ignores client-supplied `userId`.
 
 | Method | Path | Notes |
 |--------|------|--------|
-| POST | `/api/storage/upload` | Multipart; Admin Storage under `users/{uid}/products/…` |
+| POST | `/api/storage/upload` | Multipart; Admin Storage under `users/{uid}/products/…`. Validates file bytes, writes display image + JPEG thumbnail, keeps HEIC original. Response includes `url`, `thumbnailUrl`, `originalUrl`, `checksum`, `width`, `height` |
+| POST | `/api/storage/import-url` | JSON `{ url, folder, productId? , receiptId? }`. Durable copy of a remote image after SSRF checks; preserves `sourceUrl` |
+| DELETE | `/api/storage` | JSON `{ url, thumbnailUrl?, originalUrl? }`. Owner-only delete of the object and derivatives |
 
 ## AI (server-only Gemini)
 

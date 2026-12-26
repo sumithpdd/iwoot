@@ -52,7 +52,7 @@ export function createIwootMcpServer(
   const h = createInventoryToolHandlers(uid)
   const server = new McpServer({
     name: "iwoot",
-    version: "0.4.0",
+    version: "0.5.0",
   })
 
   const OWNERSHIP_ENUM = [
@@ -98,9 +98,26 @@ export function createIwootMcpServer(
   ] as const
 
   const wrap = async (fn: () => Promise<unknown>) => {
-    const data = await fn()
-    return textResult(data, isErrorPayload(data) || isOkFalse(data))
+    try {
+      const data = await fn()
+      return textResult(data, isErrorPayload(data) || isOkFalse(data))
+    } catch (error) {
+      return textResult(
+        {
+          ok: false,
+          error: error instanceof Error ? error.message : "Tool failed",
+        },
+        true
+      )
+    }
   }
+
+  const OPENAI_FILE_SCHEMA = z.object({
+    download_url: z.string(),
+    file_id: z.string(),
+    mime_type: z.string().optional(),
+    file_name: z.string().optional(),
+  })
 
   server.registerTool(
     "list_inventory",
@@ -508,6 +525,46 @@ export function createIwootMcpServer(
     async (args) => wrap(() => h.parse_grocery_receipt(args))
   )
 
+  server.registerTool(
+    "list_product_images",
+    {
+      description: "List product images with metadata. Alias of list_product_media.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.list_product_images(args))
+  )
+
+  server.registerTool(
+    "process_receipt",
+    {
+      description:
+        "Extract grocery lines from a receipt image. Does not save. Unknown quantity/date stay unknown.",
+      inputSchema: {
+        imageUrl: z.string().url().optional(),
+        base64: z.string().optional(),
+        mimeType: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.process_receipt(args))
+  )
+
+  server.registerTool(
+    "upload_receipt",
+    {
+      description:
+        "Parse a receipt image into a draft. Does not persist until upsert_grocery_receipt. Saving an image alone is not processing.",
+      inputSchema: {
+        imageUrl: z.string().optional(),
+        base64: z.string().optional(),
+        mimeType: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.upload_receipt(args))
+  )
+
   if (!canWrite) {
     return server
   }
@@ -876,7 +933,7 @@ export function createIwootMcpServer(
     "upload_product_image",
     {
       description:
-        "Attach product photos from direct https image file URLs (jpg/png/webp), data:image URLs, or base64. Find official/product images on the web first, then pass the image file URL here — not retailer HTML gallery pages. Private by default.",
+        "Attach product photos from direct https image file URLs (jpg/png/webp/heic), data:image URLs, base64, or a ChatGPT file object. Find official/product images on the web first, then pass the image file URL here — not retailer HTML gallery pages. Private by default.",
       inputSchema: {
         productId: z.string().optional(),
         query: z.string().optional(),
@@ -884,6 +941,7 @@ export function createIwootMcpServer(
         imageUrls: z.array(z.string()).optional(),
         base64: z.string().optional(),
         mimeType: z.string().optional(),
+        file: OPENAI_FILE_SCHEMA.optional(),
         tags: z.array(z.string()).optional(),
         mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
         description: z.string().optional(),
@@ -891,6 +949,7 @@ export function createIwootMcpServer(
         setPrimary: z.boolean().optional(),
         source: z.string().optional(),
       },
+      _meta: { "openai/fileParams": ["file"] },
     },
     async (args) => wrap(() => h.upload_product_image(args))
   )
@@ -1174,7 +1233,7 @@ export function createIwootMcpServer(
     "attach_product_image",
     {
       description:
-        "Attach a product image from a direct https URL, data URL, or base64. Alias of upload_product_image. Repeating the same file is idempotent.",
+        "Attach a product image from a direct https URL, data URL, base64, or a ChatGPT file object. Alias of upload_product_image. Repeating the same file is idempotent.",
       inputSchema: {
         productId: z.string().optional(),
         query: z.string().optional(),
@@ -1182,6 +1241,7 @@ export function createIwootMcpServer(
         imageUrls: z.array(z.string()).optional(),
         base64: z.string().optional(),
         mimeType: z.string().optional(),
+        file: OPENAI_FILE_SCHEMA.optional(),
         tags: z.array(z.string()).optional(),
         mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
         description: z.string().optional(),
@@ -1189,6 +1249,7 @@ export function createIwootMcpServer(
         setPrimary: z.boolean().optional(),
         source: z.string().optional(),
       },
+      _meta: { "openai/fileParams": ["file"] },
     },
     async (args) => wrap(() => h.attach_product_image(args))
   )
@@ -1208,18 +1269,6 @@ export function createIwootMcpServer(
       },
     },
     async (args) => wrap(() => h.add_product_image_from_url(args))
-  )
-
-  server.registerTool(
-    "list_product_images",
-    {
-      description: "List product images with metadata. Alias of list_product_media.",
-      inputSchema: {
-        productId: z.string().optional(),
-        query: z.string().optional(),
-      },
-    },
-    async (args) => wrap(() => h.list_product_images(args))
   )
 
   server.registerTool(
@@ -1300,20 +1349,6 @@ export function createIwootMcpServer(
   )
 
   server.registerTool(
-    "process_receipt",
-    {
-      description:
-        "Extract grocery lines from a receipt image. Does not save. Unknown quantity/date stay unknown.",
-      inputSchema: {
-        imageUrl: z.string().url().optional(),
-        base64: z.string().optional(),
-        mimeType: z.string().optional(),
-      },
-    },
-    async (args) => wrap(() => h.process_receipt(args))
-  )
-
-  server.registerTool(
     "prepare_document_upload",
     {
       description: "Signed upload session for a receipt/invoice when the client cannot send bytes.",
@@ -1326,20 +1361,6 @@ export function createIwootMcpServer(
       },
     },
     async (args) => wrap(() => h.prepare_document_upload(args))
-  )
-
-  server.registerTool(
-    "upload_receipt",
-    {
-      description:
-        "Parse a receipt image into a draft. Does not persist until upsert_grocery_receipt. Saving an image alone is not processing.",
-      inputSchema: {
-        imageUrl: z.string().optional(),
-        base64: z.string().optional(),
-        mimeType: z.string().optional(),
-      },
-    },
-    async (args) => wrap(() => h.upload_receipt(args))
   )
 
   server.registerTool(

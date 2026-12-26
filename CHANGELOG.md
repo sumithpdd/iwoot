@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-12-26 — Phase 2 deployment, image pipeline, MCP validation
+
+- Thumbnail generation, HEIC-to-JPEG preview with original retained, and large-image optimisation via Sharp.
+- Upload bytes are checked by magic number; signed upload sessions expire after 15 minutes and are bound to the authenticated user and product.
+- Duplicate images are skipped by checksum or source URL. Failed browser uploads retry transient errors.
+- Grocery store-and-date search returns the matching Føtex receipts with the original receipt number.
+- MCP read aliases `list_product_images`, `process_receipt`, and `upload_receipt` are available to read-scoped tokens. `upload_receipt` now requires an image.
+- Receipt reconciliation no longer treats every extracted grocery line as unresolved.
+- AI cost is reported as unavailable when Gemini pricing environment variables are missing.
+- Dashboard header actions remain usable on a narrow mobile viewport.
+
 ## 2026-12-26 — Images, receipts, groceries, MCP
 
 - Grocery search matches Danish till text and English names (`Mandler` / almonds, `Cashewnødder` / cashew nuts, nuts).

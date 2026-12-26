@@ -8,7 +8,8 @@ import { Upload, X, Image as ImageIcon, ChevronUp, ChevronDown, Download, Loader
 import Image from "next/image"
 import { useAuth } from "@/lib/auth-context"
 import {
-  uploadImagesViaApi,
+  uploadImageAssetsViaApi,
+  importImageUrlViaApi,
   deleteImageViaApi,
   downloadProductPhotosZip,
 } from "@/lib/api/storage-client"
@@ -87,15 +88,30 @@ export default function ImageUpload({
 
     setUploading(true)
     try {
-      const newUrls = await uploadImagesViaApi(getToken, fileArray, folder, {
+      const uploaded = await uploadImageAssetsViaApi(getToken, fileArray, folder, {
         productId,
         receiptId,
       })
-      const additions: ProductImageEntry[] = newUrls.map((url) => ({
-        url,
-        tags: [],
-        mediaCategory: folder === "products" ? "product_photo" : "receipt",
-      }))
+      const existingChecksums = new Set(images.map((img) => img.checksum).filter(Boolean))
+      const additions: ProductImageEntry[] = []
+      for (const asset of uploaded) {
+        if (asset.checksum && existingChecksums.has(asset.checksum)) continue
+        if (asset.checksum) existingChecksums.add(asset.checksum)
+        additions.push({
+          url: asset.url,
+          thumbnailUrl: asset.thumbnailUrl,
+          originalUrl: asset.originalUrl,
+          originalMimeType: asset.originalMimeType,
+          mimeType: asset.mimeType,
+          checksum: asset.checksum,
+          sizeBytes: asset.sizeBytes,
+          width: asset.width,
+          height: asset.height,
+          tags: [],
+          mediaCategory: folder === "products" ? "product_photo" : "receipt",
+          isPrimary: images.length === 0 && additions.length === 0,
+        })
+      }
       onImagesChange([...images, ...additions])
     } catch (error: unknown) {
       console.error("Upload error:", error)
@@ -136,7 +152,10 @@ export default function ImageUpload({
 
     if (imageUrl.includes("firebasestorage.googleapis.com")) {
       try {
-        await deleteImageViaApi(getToken, imageUrl)
+        await deleteImageViaApi(getToken, imageUrl, {
+          thumbnailUrl: images[index]?.thumbnailUrl,
+          originalUrl: images[index]?.originalUrl,
+        })
       } catch (error) {
         console.error("Failed to delete image from storage:", error)
       }
@@ -180,15 +199,50 @@ export default function ImageUpload({
     onImagesChange(next)
   }
 
-  const handleAddUrl = () => {
+  const handleAddUrl = async () => {
     const url = prompt("Enter image URL:")
-    if (url && url.trim()) {
-      if (images.length >= maxImages) {
-        alert(`You can only have ${maxImages} images`)
+    if (!url?.trim()) return
+    if (images.length >= maxImages) {
+      alert(`You can only have ${maxImages} images`)
+      return
+    }
+    setUploading(true)
+    try {
+      const asset = await importImageUrlViaApi(getToken, url.trim(), folder, {
+        productId,
+        receiptId,
+      })
+      if (asset.checksum && images.some((img) => img.checksum === asset.checksum)) {
+        alert("That image is already attached.")
         return
       }
-      onImagesChange([...images, { url: url.trim(), tags: [] }])
+      onImagesChange([
+        ...images,
+        {
+          url: asset.url,
+          thumbnailUrl: asset.thumbnailUrl,
+          originalUrl: asset.originalUrl,
+          originalMimeType: asset.originalMimeType,
+          mimeType: asset.mimeType,
+          checksum: asset.checksum,
+          sizeBytes: asset.sizeBytes,
+          width: asset.width,
+          height: asset.height,
+          sourceUrl: asset.sourceUrl || url.trim(),
+          tags: [],
+          mediaCategory: folder === "products" ? "product_photo" : "receipt",
+        },
+      ])
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : "Could not import URL"
+      alert(`Failed to import image URL: ${msg}`)
+    } finally {
+      setUploading(false)
     }
+  }
+
+  const setPrimary = (index: number) => {
+    onImagesChange(images.map((entry, i) => ({ ...entry, isPrimary: i === index })))
   }
 
   return (
@@ -210,8 +264,8 @@ export default function ImageUpload({
         <div className="min-w-0 flex-1">
           <Label>Images</Label>
           <p className="mt-1 text-xs text-muted-foreground">
-            Drag and drop, paste, use the camera, or add a URL. Reorder so your best product photo is first.
-            Receipts should be tagged as receipts, not used as the card thumbnail.
+            Drag and drop, paste, use the camera, or add a URL. Choose Primary for the card thumbnail.
+            HEIC photos keep the original and show a JPEG preview. Receipts should be tagged as receipts.
           </p>
         </div>
         {folder === "products" && productId && images.length > 0 && (
@@ -244,7 +298,7 @@ export default function ImageUpload({
                 <div className="relative flex gap-2">
                   <div className="relative aspect-square w-28 shrink-0 overflow-hidden rounded-md border bg-muted">
                     <Image
-                      src={entry.url}
+                      src={entry.thumbnailUrl || entry.url}
                       alt={entry.tags?.[0] || `Image ${index + 1}`}
                       fill
                       className="object-cover"
@@ -257,9 +311,21 @@ export default function ImageUpload({
                   </div>
                   <div className="flex min-w-0 flex-1 flex-col justify-between gap-1">
                     <p className="truncate text-xs text-muted-foreground" title={entry.url}>
+                      {entry.isPrimary ? "Primary · " : ""}
                       {entry.url}
                     </p>
                     <div className="flex flex-wrap items-center gap-1">
+                      {folder === "products" && !disabled && (
+                        <Button
+                          type="button"
+                          variant={entry.isPrimary ? "default" : "outline"}
+                          size="sm"
+                          className="h-7 text-xs"
+                          onClick={() => setPrimary(index)}
+                        >
+                          {entry.isPrimary ? "Primary" : "Set primary"}
+                        </Button>
+                      )}
                       {allowReorder && !disabled && images.length > 1 && (
                         <>
                           <Button
@@ -373,7 +439,7 @@ export default function ImageUpload({
             <Button
               type="button"
               variant="outline"
-              onClick={handleAddUrl}
+              onClick={() => void handleAddUrl()}
               disabled={uploading}
               className="flex items-center gap-2"
             >

@@ -39,11 +39,30 @@ export function pickPrimaryProductImage(
   return images[0] ?? null
 }
 
+/** Card/list src: generated thumbnail when present, otherwise the display URL. */
+export function productImageDisplaySrc(entry: ProductImageEntry | null | undefined): string {
+  if (!entry) return ""
+  return entry.thumbnailUrl || entry.url
+}
+
 export function isExternalImageUrl(url: string): boolean {
   try {
     const parsed = new URL(url)
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return false
     return !parsed.hostname.includes("firebasestorage.googleapis.com")
+  } catch {
+    return false
+  }
+}
+
+export function isTemporaryHostedFileUrl(url: string): boolean {
+  try {
+    const host = new URL(url).hostname.toLowerCase()
+    return (
+      host.endsWith(".oaiusercontent.com") ||
+      host.endsWith(".openai.com") ||
+      host === "files.openai.com"
+    )
   } catch {
     return false
   }

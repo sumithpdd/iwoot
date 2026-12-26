@@ -16,6 +16,7 @@ import { useAuth } from "@/lib/auth-context"
 import { useToast } from "@/hooks/use-toast"
 import { AiProductAssistService } from "@/lib/services/ai-product-assist.service"
 import type { ProductType } from "@/lib/types/product"
+import { formatAiUsageLine } from "@/lib/utils/ai-usage-format"
 
 type Props<T extends FieldValues> = {
   productType: ProductType
@@ -42,7 +43,7 @@ export function AiProductFieldAssist<T extends FieldValues>({
     if (!user || !prompt.trim()) return
     setBusy(true)
     try {
-      const { fields } = await AiProductAssistService.suggestFields(
+      const { fields, usage } = await AiProductAssistService.suggestFields(
         () => user.getIdToken(),
         {
           prompt: prompt.trim(),
@@ -60,8 +61,8 @@ export function AiProductFieldAssist<T extends FieldValues>({
       toast({
         title: applied ? "Fields updated" : "No changes",
         description: applied
-          ? `Applied ${applied} suggestion(s). Review before saving.`
-          : "Try a clearer instruction.",
+          ? `Applied ${applied} suggestion(s). Review before saving. ${formatAiUsageLine(usage)}`
+          : `Try a clearer instruction. ${formatAiUsageLine(usage)}`,
       })
       setOpen(false)
       setPrompt("")

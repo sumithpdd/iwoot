@@ -4,6 +4,9 @@ import { roundMoney } from "@/lib/utils/currency"
 import {
   grocerySearchNeedles,
   normalizeGroceryCategory,
+  parseGroceryQueryDate,
+  receiptDateMatchesQuery,
+  tokenizeGroceryQuery,
 } from "@/lib/utils/grocery-categories"
 import { translateGroceryItemName } from "@/lib/utils/grocery-translate"
 
@@ -144,12 +147,85 @@ export function toPricePoint(receipt: Receipt, item: ReceiptItem): GroceryPriceP
   }
 }
 
+function foldStore(value: string): string {
+  return value.toLowerCase().replace(/ø/g, "o").replace(/æ/g, "ae").replace(/å/g, "a")
+}
+
+function tokenNeedles(token: string): string[] {
+  return grocerySearchNeedles(token)
+}
+
+function hayHasToken(hay: string, token: string): boolean {
+  return tokenNeedles(token).some((needle) => hay.includes(needle))
+}
+
+export function groceryPointMatchesQuery(
+  point: GroceryPricePoint,
+  query: string
+): boolean {
+  const parsedDate = parseGroceryQueryDate(query)
+  if (parsedDate && !receiptDateMatchesQuery(point.receiptDate, parsedDate)) {
+    return false
+  }
+  const uniqueTokens = tokenizeGroceryQuery(query)
+  if (uniqueTokens.length === 0) return Boolean(parsedDate)
+
+  const itemHay =
+    `${point.itemName} ${point.itemNameEn || ""} ${point.category} ${(point.aliases || []).join(" ")}`.toLowerCase()
+  const storeHay = foldStore(point.storeName)
+  const storeTokens = uniqueTokens.filter(
+    (token) => storeHay.includes(foldStore(token)) || hayHasToken(storeHay, token)
+  )
+  const itemTokens = uniqueTokens.filter((token) => !storeTokens.includes(token))
+
+  if (storeTokens.length && !storeTokens.every((token) => hayHasToken(storeHay, token) || storeHay.includes(foldStore(token)))) {
+    return false
+  }
+  if (itemTokens.length === 0) return storeTokens.length > 0 || Boolean(parsedDate)
+  const nutOnly =
+    itemTokens.length === 1 &&
+    (itemTokens[0] === "nuts" ||
+      itemTokens[0] === "nut" ||
+      itemTokens[0] === "nødder" ||
+      itemTokens[0] === "nodder")
+  if (nutOnly) {
+    return grocerySearchNeedles("nuts").some((needle) => itemHay.includes(needle))
+  }
+  return itemTokens.every((token) => hayHasToken(itemHay, token) || point.category === token)
+}
+
 function matchesQuery(point: GroceryPricePoint, query: string): boolean {
-  const needles = grocerySearchNeedles(query)
-  if (needles.length === 0) return true
-  const hay =
-    `${point.itemName} ${point.itemNameEn || ""} ${point.category} ${point.storeName} ${(point.aliases || []).join(" ")}`.toLowerCase()
-  return needles.some((n) => hay.includes(n) || point.category === n)
+  return groceryPointMatchesQuery(point, query)
+}
+
+export function receiptMatchesGroceryQuery(
+  receipt: {
+    storeName: string
+    receiptNumber: string
+    notes?: string
+    receiptDate: string
+    items?: Array<{ name?: string; nameEn?: string; aliases?: string[] }>
+  },
+  query: string
+): boolean {
+  const parsedDate = parseGroceryQueryDate(query)
+  if (parsedDate && !receiptDateMatchesQuery(receipt.receiptDate, parsedDate)) {
+    return false
+  }
+  const tokens = tokenizeGroceryQuery(query)
+  if (!tokens.length) return Boolean(parsedDate) || `${receipt.storeName} ${receipt.receiptNumber}`.toLowerCase().includes(query.toLowerCase())
+  const storeHay = foldStore(`${receipt.storeName} ${receipt.receiptNumber} ${receipt.notes || ""}`)
+  const lineHay = (receipt.items || [])
+    .map((item) => `${item.name || ""} ${item.nameEn || ""} ${(item.aliases || []).join(" ")}`)
+    .join(" ")
+    .toLowerCase()
+  const storeTokens = tokens.filter((token) => hayHasToken(storeHay, token) || storeHay.includes(foldStore(token)))
+  const itemTokens = tokens.filter((token) => !storeTokens.includes(token))
+  if (storeTokens.length && itemTokens.length === 0) return true
+  if (itemTokens.length && itemTokens.every((token) => hayHasToken(lineHay, token))) {
+    return storeTokens.length === 0 || storeTokens.every((token) => hayHasToken(storeHay, token) || storeHay.includes(foldStore(token)))
+  }
+  return false
 }
 
 export function listShoppingReceipts(receipts: Receipt[]): Receipt[] {
