@@ -40,13 +40,18 @@ const RELATION_ENUM = [
 
 const MEDIA_CATEGORY_ENUM = [
   "product_photo",
+  "personal_photo",
   "packaging",
+  "accessories",
   "serial_label",
   "receipt",
   "invoice",
   "warranty",
   "contract",
   "condition_evidence",
+  "defect",
+  "lifestyle",
+  "ai_enhanced",
   "resale_photo",
   "other",
 ] as const
@@ -760,6 +765,72 @@ export function buildInventoryChatTools(uid: string) {
       description: "Central shop list with visit counts, last visit, and spend.",
       inputSchema: z.object({}),
       execute: async () => h.list_store_visits(),
+    }),
+
+    search_iwoot: tool({
+      description:
+        "Search I Have, I Want, groceries, receipts, notes, warranties, stores, and brands. Grocery questions return grocery hits.",
+      inputSchema: z.object({
+        query: z.string(),
+        limit: z.number().int().positive().max(100).optional(),
+      }),
+      execute: async (args) => h.search_iwoot(args),
+    }),
+
+    search_grocery_purchases: tool({
+      description:
+        "Search grocery purchases by English or Danish till names such as almonds or Mandler.",
+      inputSchema: z.object({
+        query: z.string().optional(),
+        category: z.string().optional(),
+        period: z
+          .enum(["all", "this_week", "last_week", "this_month", "last_month"])
+          .optional(),
+        storeName: z.string().optional(),
+      }),
+      execute: async (args) => h.search_grocery_purchases(args),
+    }),
+
+    get_receipt: tool({
+      description: "Get one receipt with extracted line items.",
+      inputSchema: z.object({ receiptId: z.string() }),
+      execute: async (args) => h.get_receipt(args),
+    }),
+
+    list_receipts: tool({
+      description: "List receipts with optional filters.",
+      inputSchema: z.object({
+        kind: z.enum(["all", "inventory", "grocery", "household"]).optional(),
+        query: z.string().optional(),
+        limit: z.number().optional(),
+      }),
+      execute: async (args) => h.list_receipts(args),
+    }),
+
+    attach_product_image: tool({
+      description: "Attach a product image from URL or base64.",
+      inputSchema: z.object({
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        imageUrl: z.string().optional(),
+        base64: z.string().optional(),
+        mimeType: z.string().optional(),
+        setPrimary: z.boolean().optional(),
+        mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
+      }),
+      execute: async (args) => h.attach_product_image(args),
+    }),
+
+    audit_inventory_catalogue: tool({
+      description: "Dry-run catalogue quality audit. Does not write.",
+      inputSchema: z.object({ includeArchived: z.boolean().optional() }),
+      execute: async (args) => h.audit_inventory_catalogue({ ...args, dryRun: true }),
+    }),
+
+    get_product_history: tool({
+      description: "Product purchase date, warranty, and history events.",
+      inputSchema: z.object({ productId: z.string() }),
+      execute: async (args) => h.get_product_history(args),
     }),
   }
 }

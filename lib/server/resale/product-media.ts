@@ -16,6 +16,9 @@ import {
 } from "@/lib/server/storage-admin"
 import { getAdminFirestore } from "@/lib/server/firebase-admin"
 import { normalizeProductImages } from "@/lib/utils/product-images"
+import { pickPrimaryProductImage, isExternalImageUrl } from "@/lib/utils/product-thumbnail"
+import { isProductMediaCategory } from "@/lib/utils/product-media-categories"
+import { assertImageOrPdfMagic } from "@/lib/utils/file-magic"
 import { assertSafeRemoteUrl } from "@/lib/utils/ssrf"
 import { matchOwnedProduct } from "@/lib/utils/match-owned-product"
 import type {
@@ -28,18 +31,9 @@ const MAX_ATTACH = 12
 const UPLOAD_SESSIONS = "mcpUploadSessions"
 const SESSION_TTL_MS = 15 * 60 * 1000
 
-const MEDIA_CATEGORIES = new Set<ProductMediaCategory>([
-  "product_photo",
-  "packaging",
-  "serial_label",
-  "receipt",
-  "invoice",
-  "warranty",
-  "contract",
-  "condition_evidence",
-  "resale_photo",
-  "other",
-])
+function isMediaCategory(value: unknown): value is ProductMediaCategory {
+  return isProductMediaCategory(value)
+}
 
 function extFromContentType(ct: string, fallbackUrl: string): string {
   if (ct.includes("png")) return "png"
@@ -79,8 +73,9 @@ async function bufferFromSource(
       throw new Error("data URL must be image/* or application/pdf")
     }
     const buffer = Buffer.from(match[2], "base64")
-    const ext = extFromContentType(contentType, "")
-    return { buffer, contentType, originalName: `upload.${ext}` }
+    const magic = assertImageOrPdfMagic(buffer, allowPdf)
+    const ext = extFromContentType(magic.mimeType, "")
+    return { buffer, contentType: magic.mimeType, originalName: `upload.${ext}` }
   }
 
   assertSafeRemoteUrl(source)
@@ -101,8 +96,9 @@ async function bufferFromSource(
     )
   }
   const buffer = Buffer.from(await res.arrayBuffer())
-  const ext = extFromContentType(contentType, source)
-  return { buffer, contentType, originalName: `remote.${ext}` }
+  const magic = assertImageOrPdfMagic(buffer, allowPdf)
+  const ext = extFromContentType(magic.mimeType || contentType, source)
+  return { buffer, contentType: magic.mimeType, originalName: `remote.${ext}` }
 }
 
 function withIds(entries: ProductImageEntry[]): ProductImageEntry[] {
@@ -150,10 +146,7 @@ export async function attachProductImages(
     }
   }
 
-  if (
-    input.mediaCategory &&
-    !MEDIA_CATEGORIES.has(input.mediaCategory)
-  ) {
+  if (input.mediaCategory && !isMediaCategory(input.mediaCategory)) {
     return { ok: false, error: "invalid mediaCategory" }
   }
 
@@ -172,7 +165,14 @@ export async function attachProductImages(
         false
       )
       const sum = checksum(buffer)
-      if (existingChecksums.has(sum) || added.some((a) => a.checksum === sum)) {
+      const duplicateBySource = existing.some(
+        (e) => e.sourceUrl && e.sourceUrl === source
+      )
+      if (
+        existingChecksums.has(sum) ||
+        added.some((a) => a.checksum === sum) ||
+        duplicateBySource
+      ) {
         skipped.push(`${source.slice(0, 60)}… → duplicate checksum`)
         continue
       }
@@ -196,6 +196,7 @@ export async function attachProductImages(
         originalName,
         uploadedAt: new Date().toISOString(),
         source: input.source || "mcp",
+        sourceUrl: source.startsWith("http") ? source : undefined,
         checksum: sum,
         sizeBytes: buffer.length,
         isPrimary: false,
@@ -209,6 +210,19 @@ export async function attachProductImages(
   }
 
   if (!added.length) {
+    const onlyDuplicates =
+      skipped.length > 0 && skipped.every((s) => s.includes("duplicate"))
+    if (onlyDuplicates) {
+      return {
+        ok: true,
+        productId: product.id,
+        added: 0,
+        totalImages: existing.length,
+        mediaIds: existing.map((e) => e.id!).filter(Boolean),
+        urls: existing.map((e) => e.url),
+        skipped,
+      }
+    }
     return {
       ok: false,
       error: skipped[0] || "No images attached",
@@ -221,8 +235,14 @@ export async function attachProductImages(
       ...m,
       isPrimary: m.id === added[0].id,
     }))
-  } else if (!merged.some((m) => m.isPrimary) && merged[0]) {
-    merged[0] = { ...merged[0], isPrimary: true }
+  } else if (!merged.some((m) => m.isPrimary && m.mediaCategory !== "receipt")) {
+    const best = pickPrimaryProductImage(merged)
+    if (best) {
+      merged = merged.map((m) => ({
+        ...m,
+        isPrimary: (m.id && best.id && m.id === best.id) || m.url === best.url,
+      }))
+    }
   }
 
   await updateProductDoc(product.id, { images: merged })
@@ -390,7 +410,12 @@ export async function listProductMedia(
     productId: product.id,
     images,
     documents,
-    primaryImageId: images.find((i) => i.isPrimary)?.id || images[0]?.id || null,
+    primaryImageId:
+      pickPrimaryProductImage(images)?.id ||
+      images.find((i) => i.isPrimary)?.id ||
+      images[0]?.id ||
+      null,
+    primaryImageUrl: pickPrimaryProductImage(images)?.url || null,
   }
 }
 
@@ -428,7 +453,7 @@ export async function updateProductMedia(
   if (!q?.trim()) return { ok: false as const, error: "productId or query required" }
   const product = await resolveOwnedProduct(uid, q)
   if (!product?.id) return { ok: false as const, error: "Product not found" }
-  if (input.mediaCategory && !MEDIA_CATEGORIES.has(input.mediaCategory)) {
+  if (input.mediaCategory && !isMediaCategory(input.mediaCategory)) {
     return { ok: false as const, error: "invalid mediaCategory" }
   }
 
@@ -673,7 +698,13 @@ export async function finalizeMediaUpload(
         isPrimary: i.id === entry.id,
       }))
     } else if (!images.some((i) => i.isPrimary)) {
-      images[0] = { ...images[0], isPrimary: true }
+      const best = pickPrimaryProductImage(images)
+      if (best) {
+        images = images.map((i) => ({
+          ...i,
+          isPrimary: i.id === best.id || i.url === best.url,
+        }))
+      }
     }
     await updateProductDoc(product.id!, { images })
   }
@@ -692,4 +723,142 @@ export async function finalizeMediaUpload(
     url: entry.url,
     asDocument: asDoc,
   }
+}
+
+export async function reorderProductImages(
+  uid: string,
+  input: { productId?: string; query?: string; mediaIds: string[] }
+) {
+  const q = input.productId || input.query
+  if (!q?.trim()) return { ok: false as const, error: "productId or query required" }
+  if (!input.mediaIds?.length) {
+    return { ok: false as const, error: "mediaIds required" }
+  }
+  const product = await resolveOwnedProduct(uid, q)
+  if (!product?.id) return { ok: false as const, error: "Product not found" }
+  const images = withIds(normalizeProductImages(product.images))
+  const byId = new Map(images.map((img) => [img.id!, img]))
+  const ordered: ProductImageEntry[] = []
+  for (const id of input.mediaIds) {
+    const found = byId.get(id)
+    if (!found) return { ok: false as const, error: `Unknown mediaId ${id}` }
+    ordered.push(found)
+    byId.delete(id)
+  }
+  for (const leftover of images) {
+    if (leftover.id && byId.has(leftover.id)) ordered.push(leftover)
+  }
+  await updateProductDoc(product.id, { images: ordered })
+  return {
+    ok: true as const,
+    productId: product.id,
+    mediaIds: ordered.map((i) => i.id!).filter(Boolean),
+  }
+}
+
+export async function cacheExternalProductImages(
+  uid: string,
+  input: { productId?: string; query?: string; dryRun?: boolean }
+) {
+  const q = input.productId || input.query
+  if (!q?.trim()) return { ok: false as const, error: "productId or query required" }
+  const product = await resolveOwnedProduct(uid, q)
+  if (!product?.id) return { ok: false as const, error: "Product not found" }
+  const images = withIds(normalizeProductImages(product.images))
+  const external = images.filter((img) => isExternalImageUrl(img.url))
+  const dryRun = input.dryRun !== false
+  if (dryRun) {
+    return {
+      ok: true as const,
+      dryRun: true,
+      productId: product.id,
+      externalCount: external.length,
+      proposals: external.map((img) => ({
+        mediaId: img.id,
+        url: img.url,
+        action: "download_into_storage",
+      })),
+    }
+  }
+
+  const next = [...images]
+  const results: Array<{ mediaId?: string; ok: boolean; error?: string }> = []
+  for (let i = 0; i < next.length; i++) {
+    const img = next[i]
+    if (!isExternalImageUrl(img.url)) continue
+    try {
+      const { buffer, contentType, originalName } = await bufferFromSource(img.url, false)
+      const url = await uploadUserAsset({
+        buffer,
+        contentType,
+        originalName,
+        userId: uid,
+        kind: "images",
+        productId: product.id,
+      })
+      next[i] = {
+        ...img,
+        sourceUrl: img.sourceUrl || img.url,
+        url,
+        mimeType: contentType,
+        checksum: checksum(buffer),
+        sizeBytes: buffer.length,
+        uploadedAt: img.uploadedAt || new Date().toISOString(),
+        source: img.source || "url_cache",
+      }
+      results.push({ mediaId: img.id, ok: true })
+    } catch (e) {
+      results.push({
+        mediaId: img.id,
+        ok: false,
+        error: e instanceof Error ? e.message : "cache failed",
+      })
+    }
+  }
+  await updateProductDoc(product.id, { images: next })
+  return {
+    ok: true as const,
+    dryRun: false,
+    productId: product.id,
+    cached: results.filter((r) => r.ok).length,
+    results,
+    primaryImageUrl: pickPrimaryProductImage(next)?.url || null,
+  }
+}
+
+export async function auditProductImages(
+  uid: string,
+  input: { productId?: string; query?: string } = {}
+) {
+  const products = input.productId || input.query
+    ? [await resolveOwnedProduct(uid, input.productId || input.query || "")]
+    : await listProductsByUser(uid)
+  const rows = []
+  for (const product of products) {
+    if (!product?.id || product.userId !== uid) continue
+    const images = normalizeProductImages(product.images)
+    const primary = pickPrimaryProductImage(images)
+    const issues: string[] = []
+    if (images.length === 0) issues.push("no_photos")
+    if (images.some((img) => isExternalImageUrl(img.url))) issues.push("external_urls")
+    if (
+      primary &&
+      (primary.mediaCategory === "receipt" ||
+        primary.mediaCategory === "invoice" ||
+        primary.mediaCategory === "serial_label")
+    ) {
+      issues.push("document_used_as_thumbnail")
+    }
+    if (issues.length) {
+      rows.push({
+        productId: product.id,
+        name: product.name,
+        brand: product.brand,
+        imageCount: images.length,
+        primaryUrl: primary?.url || null,
+        issues,
+      })
+    }
+  }
+  return { ok: true as const, count: rows.length, products: rows }
 }

@@ -38,10 +38,13 @@ vi.mock("@/lib/server/resale/brands", () => ({
 
 vi.mock("@/lib/server/resale/product-media", () => ({
   attachProductImages: vi.fn(),
+  auditProductImages: vi.fn(),
+  cacheExternalProductImages: vi.fn(),
   createMediaUploadSession: vi.fn(),
   finalizeMediaUpload: vi.fn(),
   listProductMedia: vi.fn(),
   removeProductMedia: vi.fn(),
+  reorderProductImages: vi.fn(),
   replaceProductImages: vi.fn(),
   setPrimaryProductImage: vi.fn(),
   updateProductMedia: vi.fn(),
@@ -72,6 +75,39 @@ vi.mock("@/lib/server/groceries", () => ({
   prepareReceiptForSave: vi.fn(),
   readUserSettings: vi.fn(),
   saveUserSettings: vi.fn(),
+  searchGroceryPurchases: vi.fn(),
+}))
+
+vi.mock("@/lib/server/receipt-ops", () => ({
+  auditGroceryReceipts: vi.fn(),
+  compareGroceryPrices: vi.fn(),
+  findUnprocessedReceipts: vi.fn(),
+  getReceiptForUser: vi.fn(),
+  getReceiptLineItems: vi.fn(),
+  linkReceiptToProduct: vi.fn(),
+  listReceiptsForUser: vi.fn(),
+  reconcileReceiptForUser: vi.fn(),
+  reprocessReceiptForUser: vi.fn(),
+  searchReceipts: vi.fn(),
+  updateReceiptLine: vi.fn(),
+}))
+
+vi.mock("@/lib/server/search-iwoot", () => ({
+  searchIwoot: vi.fn(),
+}))
+
+vi.mock("@/lib/server/catalogue-audit", () => ({
+  catalogueAudit: vi.fn(),
+}))
+
+vi.mock("@/lib/server/product-history", () => ({
+  appendProductHistoryEvent: vi.fn(),
+  getProductHistory: vi.fn(),
+  updateProductPurchaseDetails: vi.fn(),
+}))
+
+vi.mock("@/lib/server/migration-dry-run", () => ({
+  migrationDryRun: vi.fn(),
 }))
 
 vi.mock("@/lib/server/ai/grocery-receipt-parse", () => ({
@@ -131,6 +167,14 @@ const REQUIRED_HANDLER_TOOLS = [
   "upsert_grocery_receipt",
   "parse_grocery_receipt",
   "list_store_visits",
+  "search_iwoot",
+  "search_grocery_purchases",
+  "get_receipt",
+  "attach_product_image",
+  "prepare_image_upload",
+  "reorder_product_images",
+  "audit_inventory_catalogue",
+  "migration_dry_run",
 ] as const
 
 describe("createInventoryToolHandlers (architecture)", () => {

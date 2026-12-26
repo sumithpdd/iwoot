@@ -26,7 +26,7 @@ function validateItems(
     } else if (!item.productId || item.productId.trim().length === 0) {
       errors.push(`Item ${index + 1}: Product ID is required`)
     }
-    if (!item.quantity || item.quantity <= 0) {
+    if (!item.quantityUnknown && (!item.quantity || item.quantity <= 0)) {
       errors.push(`Item ${index + 1}: Quantity must be greater than 0`)
     }
     if (item.discountedPrice < 0) {
@@ -70,11 +70,16 @@ export function validateReceipt(
     errors.push("Store name is required")
   }
 
-  if (!receipt.receiptDate || !isValidDate(receipt.receiptDate)) {
-    errors.push("Valid receipt date is required")
+  if (!receipt.receiptDateUnknown) {
+    if (!receipt.receiptDate || !isValidDate(receipt.receiptDate)) {
+      errors.push("Valid receipt date is required")
+    }
   }
 
-  if (!receipt.items || receipt.items.length === 0) {
+  const savedOnly =
+    receipt.processingStatus === "saved" &&
+    Boolean(receipt.receiptImage || receipt.receiptFile)
+  if ((!receipt.items || receipt.items.length === 0) && !savedOnly) {
     errors.push("Receipt must have at least one item")
   }
 
@@ -128,7 +133,12 @@ export function validateReceiptUpdate(
     }
   }
 
-  if (updates.receiptDate !== undefined && !isValidDate(updates.receiptDate)) {
+  if (
+    updates.receiptDate !== undefined &&
+    updates.receiptDate !== "" &&
+    !updates.receiptDateUnknown &&
+    !isValidDate(updates.receiptDate)
+  ) {
     errors.push("Receipt date must be a valid date")
   }
 

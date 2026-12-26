@@ -1,0 +1,85 @@
+# IWOOT upgrade plan — images, receipts, groceries, MCP
+
+Inspection date: 26 December 2026. Production data was read, not mutated.
+
+## Current architecture
+
+```
+UI (components / dashboard) → lib/services/* → app/api/* → domain (lib/server/resale|ai|groceries) → infra (repositories, storage-admin, gemini-model)
+```
+
+- Auth: Firebase ID token in the browser. Firestore and Storage are deny-all to clients; Admin SDK after Bearer verify (Firebase ID token or MCP token).
+- Inventory lives in `products` (`type: want | have`), `receipts` (`kind: inventory | grocery | household`), `stores`, `brands`.
+- Product media already stores `ProductImageEntry` objects with optional `id`, `mediaCategory`, `isPrimary`, `checksum`, `sizeBytes`. Legacy string URLs still work.
+- Chat and MCP share `createInventoryToolHandlers`.
+- Grocery receipts convert original currency (DKK etc.) to home currency via Frankfurter.
+- Media upload: `POST /api/storage/upload`, MCP `upload_product_image` / `attach_product_images`, signed session `create_media_upload_session` → PUT → `finalize_media_upload`.
+- MCP cannot read `C:\Dropbox\_iwoot_Invoices` or other local Windows paths.
+
+## Existing MCP capabilities (before this upgrade)
+
+Inventory, want research, resale, brands, media (upload/list/primary/remove/signed session), grocery list/history/spend/ask/upsert/parse, store visits. Tool names: `docs/MCP.md`.
+
+Missing relative to the upgrade spec: spec-named aliases (`prepare_image_upload`, `search_iwoot`, receipt get/line items, grocery search across translations), image reorder, durable re-cache of hotlinked URLs, catalogue dry-run covering receipts/purchase dates, purchase-group cost allocation.
+
+## Confirmed root causes
+
+### Issue A — images
+
+- Local MCP **does** support attach/upload/primary/remove, but the live ChatGPT app was audited against an older deployed tool list, and several spec names were not registered.
+- Product cards used `images[0]`, not `isPrimary`, so a receipt could remain the thumbnail even after a product photo was attached.
+- If no image was marked primary, attach set the first stored image as primary even when it was a receipt.
+- Some Brother photos are still external URLs (retailer CDNs). They need a durable cache; production write requires explicit approval.
+
+### Issue B — Føtex Valby 23 December 2026 almonds
+
+Live receipt `2105-51-773-5` **does** contain:
+
+- `Salling mandler 200 g` / English `Salling almonds 200 g`, quantity 1, 19.69 DKK
+- `Cashewnødder` / English `Cashew nuts`, 115.14 DKK (quantity stored as 1 on the live record; pack size was not printed in the structured fields)
+
+The later “did I buy almonds?” miss was a **search** failure, not a missing save:
+
+1. `list_grocery_receipts` returns header totals only — no line items.
+2. `search_products` / `list_inventory` search assets, not grocery lines.
+3. `grocerySearchNeedles` only expanded milk/bread. A natural-language query such as “Did I buy almonds on my last grocery trip?” did not tokenise, so `hay.includes(fullQuery)` failed.
+4. There was no `search_iwoot` tool that searches groceries and receipts together.
+
+Do not invent cashew pack size. Reprocessing must not duplicate the receipt.
+
+### Issue C — Sonos Sub 4 / Era 300
+
+Live `type: have` inventory includes Arc, Arc Ultra (want), Era 100 SL pair, Move. No Sub 4 or Era 300 records. Do not fabricate them. Multi-item invoices need `purchaseGroupId` plus allocated cost so one invoice total is not counted once per speaker.
+
+## Database / schema changes (additive)
+
+No `schemaVersion` bump: all stored fields are additive.
+
+**Product**
+
+- Image: `sourceUrl`, `width`, `height`; extra media categories (`personal_photo`, `accessories`, `defect`, `lifestyle`, `ai_enhanced`)
+- Have: `dateUnknown`, `purchaseGroupId`, `allocatedCost`, `purchaseGroupTotal`, `tradeInCredit`
+- `historyEvents[]`, `warrantyRegistered`, `warrantyReminderDate`, `warrantyDocumentIds`
+
+**Receipt / grocery line**
+
+- Receipt: `receiptDateUnknown`, `purchaseDate`, `deliveryDate`, `documentDate`, `receiptTime`, `processingStatus`, `reconciliation`, `ocrConfidence`, `lastAiUsage`
+- Line: `packSize`, `unit`, `brand`, `barcode`, `quantityUnknown`, `packSizeUnknown`, `aliases`, `subcategory`, `sourceLine`, `extractionConfidence`, `reconciliationStatus`, `lineTotal`
+
+Unknown purchase/receipt dates stay unknown. They are never filled with today’s date.
+
+## Implementation phases
+
+1. Document (this file).
+2. Grocery synonym search, receipt get/line items, reconciliation, European decimals, no invented date/qty.
+3. Primary product-photo thumbnail, durable URL import, reorder, MCP image aliases, drag/drop/paste/camera.
+4. Catalogue audit (read-only), `search_iwoot`, purchase groups, history/warranty fields.
+5. Dashboard quality summary, receipt detail reconciliation, grocery search UI.
+6. MCP + API docs, changelog, tests A–G, `npm test && npm run typecheck && npm run build`.
+7. Dry-run migration only. No production writes without approval.
+
+## Constraints
+
+- Do not mutate production Firestore/Storage from this upgrade unless the user approves.
+- Do not expose the Dropbox invoice folder on public APIs.
+- Local invoice import stays in gitignored `.local-admin` / `scripts`.

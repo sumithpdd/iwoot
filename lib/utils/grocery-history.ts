@@ -15,7 +15,12 @@ export interface GroceryPricePoint {
   storeName: string
   itemName: string
   itemNameEn?: string
+  aliases?: string[]
   category: string
+  receiptNumber?: string
+  quantityUnknown?: boolean
+  packSize?: number
+  unit?: string
   quantity: number
   originalCurrency: string
   /** Unit shelf price in original currency */
@@ -121,7 +126,12 @@ export function toPricePoint(receipt: Receipt, item: ReceiptItem): GroceryPriceP
     storeName: receipt.storeName,
     itemName: itemName(item),
     itemNameEn: translateGroceryItemName(itemName(item), item.nameEn),
+    aliases: item.aliases,
     category: normalizeGroceryCategory(item.category, "other"),
+    receiptNumber: receipt.receiptNumber,
+    quantityUnknown: item.quantityUnknown,
+    packSize: item.packSize,
+    unit: item.unit,
     quantity,
     originalCurrency,
     originalPrice,
@@ -137,7 +147,8 @@ export function toPricePoint(receipt: Receipt, item: ReceiptItem): GroceryPriceP
 function matchesQuery(point: GroceryPricePoint, query: string): boolean {
   const needles = grocerySearchNeedles(query)
   if (needles.length === 0) return true
-  const hay = `${point.itemName} ${point.itemNameEn || ""} ${point.category} ${point.storeName}`.toLowerCase()
+  const hay =
+    `${point.itemName} ${point.itemNameEn || ""} ${point.category} ${point.storeName} ${(point.aliases || []).join(" ")}`.toLowerCase()
   return needles.some((n) => hay.includes(n) || point.category === n)
 }
 
@@ -287,7 +298,10 @@ export function parseGroceryPriceQuery(query: string): {
   else if (/\bthis month\b/.test(lower)) period = "this_month"
 
   const itemQuery = raw
-    .replace(/\b(what|was|were|the|price|of|did|i|pay|for|last|this|week|month|cost)\b/gi, " ")
+    .replace(
+      /\b(what|was|were|the|price|of|did|i|pay|for|last|this|week|month|cost|buy|bought|on|my|grocery|trip|when|where|how|much|show|find)\b/gi,
+      " "
+    )
     .replace(/[?!.]/g, " ")
     .replace(/\s+/g, " ")
     .trim()

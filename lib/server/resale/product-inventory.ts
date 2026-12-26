@@ -19,6 +19,7 @@ import type {
 import { pickDefined } from "@/lib/utils/firestore-sanitize"
 import { matchOwnedProduct } from "@/lib/utils/match-owned-product"
 import { normalizeProductImages } from "@/lib/utils/product-images"
+import { pickPrimaryProductImage } from "@/lib/utils/product-thumbnail"
 import { htmlToPlainText } from "@/lib/utils/html-plain-text"
 import {
   upsertHaveProduct,
@@ -196,7 +197,7 @@ export async function getProductDetails(
     imageCount: images.length,
     documentCount: documents.length,
     relatedCount: related.length,
-    primaryImageUrl: images.find((i) => i.isPrimary)?.url || images[0]?.url || null,
+    primaryImageUrl: pickPrimaryProductImage(images)?.url || null,
   }
 
   if (!input.detailed) {
@@ -634,6 +635,19 @@ export async function auditInventory(
         "upload_product_image with direct https image URLs (or create_media_upload_session for local/Dropbox files)"
       )
     }
+    const primary = pickPrimaryProductImage(images)
+    if (
+      primary &&
+      (primary.mediaCategory === "receipt" ||
+        primary.mediaCategory === "invoice" ||
+        primary.mediaCategory === "serial_label")
+    ) {
+      issues.push("document_used_as_thumbnail")
+      suggestedActions.push("set_primary_product_image to a product photo")
+    }
+    if (p.dateUnknown || !p.date) {
+      issues.push("missing_purchase_date")
+    }
     if (!plain || plain.length < 40) {
       issues.push(plain ? "thin_description" : "no_description")
       suggestedActions.push(
@@ -694,6 +708,12 @@ export async function auditInventory(
     gapCount: gaps.length,
     summary: {
       noPhotos: gaps.filter((g) => g.issues.includes("no_photos")).length,
+      documentThumbnails: gaps.filter((g) =>
+        g.issues.includes("document_used_as_thumbnail")
+      ).length,
+      missingPurchaseDates: gaps.filter((g) =>
+        g.issues.includes("missing_purchase_date")
+      ).length,
       noOrThinDescription: gaps.filter(
         (g) =>
           g.issues.includes("no_description") ||

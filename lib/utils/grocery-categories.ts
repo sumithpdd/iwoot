@@ -82,19 +82,104 @@ export function normalizeGroceryCategory(
   return CATEGORY_ALIASES[key] ?? fallback
 }
 
+const SEARCH_STOPWORDS = new Set([
+  "a",
+  "an",
+  "the",
+  "i",
+  "me",
+  "my",
+  "did",
+  "do",
+  "does",
+  "buy",
+  "bought",
+  "purchase",
+  "purchased",
+  "on",
+  "at",
+  "in",
+  "of",
+  "for",
+  "to",
+  "and",
+  "or",
+  "last",
+  "this",
+  "week",
+  "month",
+  "trip",
+  "grocery",
+  "groceries",
+  "shopping",
+  "what",
+  "when",
+  "where",
+  "how",
+  "much",
+  "was",
+  "were",
+  "is",
+  "are",
+  "price",
+  "cost",
+  "pay",
+  "paid",
+  "show",
+  "find",
+])
+
+const SYNONYM_GROUPS: string[][] = [
+  ["milk", "mælk", "maelk", "letmælk", "letmaelk", "sødmælk", "sodmaelk"],
+  ["bread"],
+  ["almonds", "almond", "mandler", "mandel"],
+  ["cashew", "cashews", "cashew nuts", "cashewnødder", "cashewnodder"],
+  ["nuts", "nut", "nødder", "nodder"],
+  ["butter", "smør", "smor"],
+  ["eggs", "egg", "æg", "aeg"],
+  ["potatoes", "potato", "kartofler", "kartoffel"],
+  ["cheese", "ost"],
+  ["yoghurt", "yogurt"],
+]
+
+function tokenizeGroceryQuery(query: string): string[] {
+  return query
+    .trim()
+    .toLowerCase()
+    .split(/[^a-z0-9æøåäöüß]+/i)
+    .map((t) => t.trim())
+    .filter((t) => t.length >= 2 && !SEARCH_STOPWORDS.has(t))
+}
+
 export function grocerySearchNeedles(query: string): string[] {
   const q = query.trim().toLowerCase()
   if (!q) return []
-  const needles = new Set<string>([q])
-  if (q.includes("milk") || q.includes("mælk") || q.includes("maelk")) {
-    needles.add("milk")
-    needles.add("mælk")
-    needles.add("maelk")
-    needles.add("letmælk")
-    needles.add("sødmælk")
-    needles.add("arla")
+  const tokens = tokenizeGroceryQuery(q)
+  const needles = new Set<string>(tokens.length ? tokens : [q])
+  needles.add(q)
+
+  for (const group of SYNONYM_GROUPS) {
+    const hit = [...needles].some((needle) =>
+      group.some(
+        (alias) =>
+          needle === alias ||
+          needle.includes(alias) ||
+          alias.includes(needle)
+      )
+    )
+    if (hit) {
+      for (const alias of group) needles.add(alias)
+    }
   }
-  if (q.includes("bread")) needles.add("bread")
+
+  if ([...needles].some((n) => n === "nuts" || n === "nødder" || n === "nodder")) {
+    needles.add("almonds")
+    needles.add("mandler")
+    needles.add("cashew")
+    needles.add("cashewnødder")
+    needles.add("cashewnodder")
+  }
+
   return [...needles]
 }
 

@@ -128,6 +128,11 @@ Also accepted: Firebase ID token as Bearer (full read+write for that user), or `
 | `upsert_grocery_receipt` | Save a grocery/household shopping receipt |
 | `parse_grocery_receipt` | Read a receipt photo; infer items, English names, prices, FX |
 | `list_store_visits` | Central shop names, visits, and spend |
+| `search_iwoot` | Unified search; grocery questions return grocery hits |
+| `search_grocery_purchases` | Danish/English grocery purchase search |
+| `get_receipt` / `get_receipt_line_items` | Receipt plus extracted lines |
+| `attach_product_image` / `prepare_image_upload` | Spec-named image aliases |
+| `audit_inventory_catalogue` / `migration_dry_run` | Read-only quality / migration reports |
 
 **Photos / documents via ChatGPT / Claude**
 
@@ -143,6 +148,8 @@ Also accepted: Firebase ID token as Bearer (full read+write for that user), or `
 MCP cannot read ChatGPT sandbox paths or local disk paths. Pass direct HTTPS file URLs, data URLs, or use the signed upload session. Gallery/HTML pages are **not** photos — use `add_research_link` for bookmarks.
 
 Private media (`receipt`, `invoice`, `warranty`, `contract`, `serial_label`) never becomes a public resale image automatically.
+
+Full tool list and the upload workflow: `docs/IWOOT_MCP_CAPABILITIES.md`.
 
 After deploying, **refresh the ChatGPT custom app tools** so new tools appear.
 

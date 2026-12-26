@@ -23,6 +23,7 @@ import { format, parseISO } from "date-fns"
 import Image from "next/image"
 import { WebsiteLinkPreview } from "@/components/website-link-preview"
 import { normalizeProductImages } from "@/lib/utils/product-images"
+import { pickPrimaryProductImage } from "@/lib/utils/product-thumbnail"
 import { ProductDescriptionDisplay } from "@/components/product-description-display"
 import { WantPriceResearchBadge } from "@/components/want-research-panel"
 import { getListingPlatforms, getListingStatus } from "@/lib/utils/product-listing"
@@ -406,7 +407,7 @@ export default function ProductList({
     <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
       {products.map((product) => {
         const imageEntries = normalizeProductImages(product.images)
-        const primary = imageEntries[0]
+        const primary = pickPrimaryProductImage(imageEntries)
         return (
         <Card 
           key={product.id} 

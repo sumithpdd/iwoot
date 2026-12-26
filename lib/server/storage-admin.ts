@@ -2,6 +2,7 @@ import "server-only"
 import { createHash, randomUUID } from "crypto"
 import { getAdminBucket } from "@/lib/server/firebase-admin"
 import { safeStorageId } from "@/lib/utils/client-entity-id"
+import { assertImageOrPdfMagic } from "@/lib/utils/file-magic"
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
 const MAX_PDF_BYTES = 10 * 1024 * 1024
@@ -22,6 +23,7 @@ function assertAllowedFile(contentType: string, buffer: Buffer, kind: UserAssetK
   if (buffer.length > max) {
     throw new Error(isPdf ? "PDF must be less than 10MB" : "Image size must be less than 5MB")
   }
+  assertImageOrPdfMagic(buffer, kind === "receipts")
 }
 
 function objectPath(params: {

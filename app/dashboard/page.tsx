@@ -51,6 +51,7 @@ import { htmlToPlainText } from "@/lib/utils/html-plain-text"
 import { getListingPlatforms } from "@/lib/utils/product-listing"
 import { SellingJourneyCard } from "@/components/selling-journey-card"
 import { SuggestedStoresSeed } from "@/components/suggested-stores-seed"
+import DataQualityCard from "@/components/data-quality-card"
 
 function productMatchesSearch(p: Product, query: string): boolean {
   const haystack = [
@@ -403,7 +404,8 @@ export default function DashboardPage() {
           </div>
         )}
 
-        <div className="mb-8">
+        <div className="mb-8 space-y-4">
+          <DataQualityCard products={products} receipts={receipts} />
           <SellingJourneyCard
             storeCount={stores.length}
             haveProductCount={haveProducts.length}

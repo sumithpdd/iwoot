@@ -52,7 +52,7 @@ export function createIwootMcpServer(
   const h = createInventoryToolHandlers(uid)
   const server = new McpServer({
     name: "iwoot",
-    version: "0.3.0",
+    version: "0.4.0",
   })
 
   const OWNERSHIP_ENUM = [
@@ -81,13 +81,18 @@ export function createIwootMcpServer(
 
   const MEDIA_CATEGORY_ENUM = [
     "product_photo",
+    "personal_photo",
     "packaging",
+    "accessories",
     "serial_label",
     "receipt",
     "invoice",
     "warranty",
     "contract",
     "condition_evidence",
+    "defect",
+    "lifestyle",
+    "ai_enhanced",
     "resale_photo",
     "other",
   ] as const
@@ -276,6 +281,217 @@ export function createIwootMcpServer(
     "list_store_visits",
     { description: "Central shop names with visit counts, last visit, and spend." },
     async () => wrap(() => h.list_store_visits())
+  )
+
+  server.registerTool(
+    "search_iwoot",
+    {
+      description:
+        "Unified search across I Have, I Want, groceries, receipts, notes, warranties, stores, brands, research, and listings. Grocery questions return grocery/receipt hits, not unrelated assets.",
+      inputSchema: {
+        query: z.string(),
+        entityTypes: z
+          .array(
+            z.enum([
+              "have",
+              "want",
+              "grocery",
+              "receipt",
+              "receipt_line",
+              "store",
+              "brand",
+              "warranty",
+              "research",
+              "listing",
+              "note",
+            ])
+          )
+          .optional(),
+        limit: z.number().int().positive().max(100).optional(),
+      },
+    },
+    async (args) => wrap(() => h.search_iwoot(args))
+  )
+
+  server.registerTool(
+    "list_receipts",
+    {
+      description: "List receipts with filters, pagination, and date range. Line items omitted; use get_receipt.",
+      inputSchema: {
+        kind: z.enum(["all", "inventory", "grocery", "household"]).optional(),
+        query: z.string().optional(),
+        from: z.string().optional(),
+        to: z.string().optional(),
+        limit: z.number().int().positive().max(100).optional(),
+        offset: z.number().int().nonnegative().optional(),
+      },
+    },
+    async (args) => wrap(() => h.list_receipts(args))
+  )
+
+  server.registerTool(
+    "search_receipts",
+    {
+      description: "Search receipts by shop, number, notes, original till text, or English grocery names.",
+      inputSchema: {
+        query: z.string(),
+        kind: z.enum(["all", "inventory", "grocery", "household"]).optional(),
+      },
+    },
+    async (args) => wrap(() => h.search_receipts(args))
+  )
+
+  server.registerTool(
+    "get_receipt",
+    {
+      description: "Get one receipt including extracted line items, original image URL, and reconciliation.",
+      inputSchema: { receiptId: z.string() },
+    },
+    async (args) => wrap(() => h.get_receipt(args))
+  )
+
+  server.registerTool(
+    "get_receipt_line_items",
+    {
+      description: "Extracted line items and reconciliation status for one receipt.",
+      inputSchema: { receiptId: z.string() },
+    },
+    async (args) => wrap(() => h.get_receipt_line_items(args))
+  )
+
+  server.registerTool(
+    "search_grocery_purchases",
+    {
+      description:
+        "Search grocery purchases by English or original till names (almonds/Mandler, cashew/Cashewnødder, nuts). Historical purchases, not current pantry stock.",
+      inputSchema: {
+        query: z.string().optional(),
+        category: z.string().optional(),
+        period: z
+          .enum(["all", "this_week", "last_week", "this_month", "last_month"])
+          .optional(),
+        storeName: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.search_grocery_purchases(args))
+  )
+
+  server.registerTool(
+    "list_grocery_purchases",
+    {
+      description: "List grocery purchase lines, optionally filtered.",
+      inputSchema: {
+        query: z.string().optional(),
+        category: z.string().optional(),
+        period: z
+          .enum(["all", "this_week", "last_week", "this_month", "last_month"])
+          .optional(),
+      },
+    },
+    async (args) => wrap(() => h.list_grocery_purchases(args))
+  )
+
+  server.registerTool(
+    "get_grocery_purchase_history",
+    {
+      description: "Purchase history for a grocery item, including receipt references.",
+      inputSchema: {
+        query: z.string().optional(),
+        category: z.string().optional(),
+        period: z
+          .enum(["all", "this_week", "last_week", "this_month", "last_month"])
+          .optional(),
+      },
+    },
+    async (args) => wrap(() => h.get_grocery_purchase_history(args))
+  )
+
+  server.registerTool(
+    "get_grocery_receipt_items",
+    {
+      description: "Line items for a grocery receipt.",
+      inputSchema: { receiptId: z.string() },
+    },
+    async (args) => wrap(() => h.get_grocery_receipt_items(args))
+  )
+
+  server.registerTool(
+    "compare_grocery_prices",
+    {
+      description: "Compare historical grocery prices across shops for a query such as milk or almonds.",
+      inputSchema: { query: z.string() },
+    },
+    async (args) => wrap(() => h.compare_grocery_prices(args))
+  )
+
+  server.registerTool(
+    "get_grocery_spending",
+    { description: "Grocery spend summary. Alias of grocery_spend_summary." },
+    async () => wrap(() => h.get_grocery_spending())
+  )
+
+  server.registerTool(
+    "audit_grocery_receipts",
+    { description: "Audit grocery receipts for missing lines, reconciliation gaps, and unprocessed images." },
+    async () => wrap(() => h.audit_grocery_receipts())
+  )
+
+  server.registerTool(
+    "find_unprocessed_receipts",
+    { description: "Receipts whose image was saved but line items are missing or still need review." },
+    async () => wrap(() => h.find_unprocessed_receipts())
+  )
+
+  server.registerTool(
+    "audit_inventory_catalogue",
+    {
+      description:
+        "Dry-run catalogue audit: missing photos, external image URLs, document thumbnails, missing invoices/dates/warranties, unprocessed receipts. Does not write.",
+      inputSchema: {
+        includeArchived: z.boolean().optional(),
+      },
+    },
+    async (args) => wrap(() => h.audit_inventory_catalogue({ ...args, dryRun: true }))
+  )
+
+  server.registerTool(
+    "find_missing_product_information",
+    {
+      description: "Dry-run list of products/receipts missing catalogue fields. Alias of audit_inventory_catalogue.",
+      inputSchema: { includeArchived: z.boolean().optional() },
+    },
+    async (args) =>
+      wrap(() => h.find_missing_product_information({ ...args, dryRun: true }))
+  )
+
+  server.registerTool(
+    "audit_product_images",
+    {
+      description: "Audit product images: missing photos, external URLs, receipts used as thumbnails.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.audit_product_images(args))
+  )
+
+  server.registerTool(
+    "migration_dry_run",
+    {
+      description:
+        "Read-only migration report: external images, grocery search health, missing Sonos hints. Never writes.",
+    },
+    async () => wrap(() => h.migration_dry_run())
+  )
+
+  server.registerTool(
+    "get_product_history",
+    {
+      description: "Product timeline: purchase date, created/updated, warranty, history events, notes.",
+      inputSchema: { productId: z.string() },
+    },
+    async (args) => wrap(() => h.get_product_history(args))
   )
 
   server.registerTool(
@@ -936,6 +1152,352 @@ export function createIwootMcpServer(
       },
     },
     async (args) => wrap(() => h.append_product_notes(args))
+  )
+
+  server.registerTool(
+    "prepare_image_upload",
+    {
+      description:
+        "Alias of create_media_upload_session. Use when the MCP client cannot send image bytes. Returns a signed PUT URL.",
+      inputSchema: {
+        productId: z.string(),
+        fileName: z.string(),
+        contentType: z.string(),
+        kind: z.enum(["image", "document"]).optional(),
+        mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
+      },
+    },
+    async (args) => wrap(() => h.prepare_image_upload(args))
+  )
+
+  server.registerTool(
+    "attach_product_image",
+    {
+      description:
+        "Attach a product image from a direct https URL, data URL, or base64. Alias of upload_product_image. Repeating the same file is idempotent.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        imageUrl: z.string().optional(),
+        imageUrls: z.array(z.string()).optional(),
+        base64: z.string().optional(),
+        mimeType: z.string().optional(),
+        tags: z.array(z.string()).optional(),
+        mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
+        description: z.string().optional(),
+        visibility: z.enum(["private", "public"]).optional(),
+        setPrimary: z.boolean().optional(),
+        source: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.attach_product_image(args))
+  )
+
+  server.registerTool(
+    "add_product_image_from_url",
+    {
+      description:
+        "Download a manufacturer/retailer image URL into Storage after SSRF checks. Keeps the original source URL.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        imageUrl: z.string(),
+        mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
+        setPrimary: z.boolean().optional(),
+        tags: z.array(z.string()).optional(),
+      },
+    },
+    async (args) => wrap(() => h.add_product_image_from_url(args))
+  )
+
+  server.registerTool(
+    "list_product_images",
+    {
+      description: "List product images with metadata. Alias of list_product_media.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.list_product_images(args))
+  )
+
+  server.registerTool(
+    "update_image_metadata",
+    {
+      description: "Update image tags, category, description, or visibility.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        mediaId: z.string(),
+        description: z.string().optional(),
+        tags: z.array(z.string()).optional(),
+        mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
+        visibility: z.enum(["private", "public"]).optional(),
+      },
+    },
+    async (args) => wrap(() => h.update_image_metadata(args))
+  )
+
+  server.registerTool(
+    "reorder_product_images",
+    {
+      description: "Reorder product images by mediaId list. Does not delete omitted images; they stay at the end.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        mediaIds: z.array(z.string()).min(1),
+      },
+    },
+    async (args) => wrap(() => h.reorder_product_images(args))
+  )
+
+  server.registerTool(
+    "remove_product_image",
+    {
+      description: "Remove a product image. Alias of remove_product_media.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        mediaId: z.string(),
+        deleteStorageObject: z.boolean().optional(),
+      },
+    },
+    async (args) => wrap(() => h.remove_product_image(args))
+  )
+
+  server.registerTool(
+    "attach_product_document",
+    {
+      description: "Attach a private receipt/invoice/warranty document. Alias of upload_product_document.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        fileUrl: z.string().optional(),
+        base64: z.string().optional(),
+        mimeType: z.string().optional(),
+        fileName: z.string().optional(),
+        mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
+        description: z.string().optional(),
+        source: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.attach_product_document(args))
+  )
+
+  server.registerTool(
+    "cache_external_product_images",
+    {
+      description:
+        "Propose or apply durable caching of hotlinked product images. dryRun defaults to true.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        dryRun: z.boolean().optional(),
+      },
+    },
+    async (args) => wrap(() => h.cache_external_product_images(args))
+  )
+
+  server.registerTool(
+    "process_receipt",
+    {
+      description:
+        "Extract grocery lines from a receipt image. Does not save. Unknown quantity/date stay unknown.",
+      inputSchema: {
+        imageUrl: z.string().url().optional(),
+        base64: z.string().optional(),
+        mimeType: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.process_receipt(args))
+  )
+
+  server.registerTool(
+    "prepare_document_upload",
+    {
+      description: "Signed upload session for a receipt/invoice when the client cannot send bytes.",
+      inputSchema: {
+        productId: z.string(),
+        fileName: z.string(),
+        contentType: z.string(),
+        kind: z.enum(["image", "document"]).optional(),
+        mediaCategory: z.enum(MEDIA_CATEGORY_ENUM).optional(),
+      },
+    },
+    async (args) => wrap(() => h.prepare_document_upload(args))
+  )
+
+  server.registerTool(
+    "upload_receipt",
+    {
+      description:
+        "Parse a receipt image into a draft. Does not persist until upsert_grocery_receipt. Saving an image alone is not processing.",
+      inputSchema: {
+        imageUrl: z.string().optional(),
+        base64: z.string().optional(),
+        mimeType: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.upload_receipt(args))
+  )
+
+  server.registerTool(
+    "reconcile_receipt",
+    {
+      description: "Compare extracted line totals with the printed receipt total and store the reconciliation.",
+      inputSchema: { receiptId: z.string() },
+    },
+    async (args) => wrap(() => h.reconcile_receipt(args))
+  )
+
+  server.registerTool(
+    "reprocess_receipt",
+    {
+      description:
+        "Re-normalise an existing receipt without creating a duplicate. dryRun defaults to true.",
+      inputSchema: {
+        receiptId: z.string(),
+        dryRun: z.boolean().optional(),
+      },
+    },
+    async (args) => wrap(() => h.reprocess_receipt(args))
+  )
+
+  server.registerTool(
+    "link_receipt_to_product",
+    {
+      description: "Link an existing receipt to an owned product.",
+      inputSchema: { receiptId: z.string(), productId: z.string() },
+    },
+    async (args) => wrap(() => h.link_receipt_to_product(args))
+  )
+
+  server.registerTool(
+    "upsert_grocery_purchase",
+    {
+      description: "Save a grocery receipt. Alias of upsert_grocery_receipt. Same shop+number is idempotent.",
+      inputSchema: {
+        receiptNumber: z.string(),
+        storeName: z.string(),
+        receiptDate: z.string(),
+        kind: z.enum(["grocery", "household"]).optional(),
+        originalCurrency: z.string().optional(),
+        totalOriginal: z.number().optional(),
+        notes: z.string().optional(),
+        items: z.array(
+          z.object({
+            name: z.string(),
+            nameEn: z.string().optional(),
+            category: z.string().optional(),
+            quantity: z.number().optional(),
+            originalPrice: z.number().optional(),
+            discountedPrice: z.number(),
+          })
+        ),
+      },
+    },
+    async (args) => wrap(() => h.upsert_grocery_purchase(args))
+  )
+
+  server.registerTool(
+    "update_receipt_line",
+    {
+      description: "Correct one extracted receipt line without re-entering the whole receipt.",
+      inputSchema: {
+        receiptId: z.string(),
+        itemId: z.string(),
+        name: z.string().optional(),
+        nameEn: z.string().optional(),
+        quantity: z.number().optional(),
+        discountedPrice: z.number().optional(),
+        category: z.string().optional(),
+        reconciliationStatus: z
+          .enum([
+            "extracted",
+            "linked",
+            "created",
+            "discount",
+            "needs_review",
+            "excluded",
+          ])
+          .optional(),
+      },
+    },
+    async (args) => wrap(() => h.update_receipt_line(args))
+  )
+
+  server.registerTool(
+    "enrich_product",
+    {
+      description: "Partial product update for enrichment. Does not replace a model with a newer generation.",
+      inputSchema: {
+        productId: z.string().optional(),
+        matchQuery: z.string().optional(),
+        description: z.string().optional(),
+        model: z.string().optional(),
+        sku: z.string().optional(),
+        notes: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.enrich_product(args))
+  )
+
+  server.registerTool(
+    "update_product_purchase_details",
+    {
+      description:
+        "Set purchase date, location, invoice group, allocated cost, trade-in, and warranty. Unknown dates stay unknown.",
+      inputSchema: {
+        productId: z.string(),
+        date: z.string().optional(),
+        dateUnknown: z.boolean().optional(),
+        purchaseLocation: z.string().optional(),
+        receiptId: z.string().optional(),
+        purchaseGroupId: z.string().optional(),
+        allocatedCost: z.number().optional(),
+        purchaseGroupTotal: z.number().optional(),
+        tradeInCredit: z.number().optional(),
+        warrantyExpiry: z.string().optional(),
+        warrantyRegistered: z.boolean().optional(),
+        warrantyReminderDate: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.update_product_purchase_details(args))
+  )
+
+  server.registerTool(
+    "append_product_history",
+    {
+      description: "Append an auditable product history event. Research is not a sale.",
+      inputSchema: {
+        productId: z.string(),
+        type: z.enum([
+          "researched",
+          "price_checked",
+          "purchased",
+          "invoice_attached",
+          "delivered",
+          "setup_completed",
+          "warranty_registered",
+          "maintenance",
+          "listed_for_sale",
+          "offer_received",
+          "sold",
+          "traded_in",
+          "returned",
+          "note",
+          "ai_extracted",
+        ]),
+        summary: z.string(),
+        source: z.string().optional(),
+        evidenceKind: z
+          .enum(["fact", "user_note", "research", "recommendation", "ai_extracted"])
+          .optional(),
+        at: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.append_product_history(args))
   )
 
   return server

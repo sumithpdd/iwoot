@@ -4,7 +4,9 @@ import { google } from "@ai-sdk/google"
 import { getGeminiModelId, hasGeminiApiKey } from "@/lib/server/gemini-model"
 import { buildGroceryReceiptPrompt } from "@/lib/server/ai/grocery-receipt-prompt"
 import { prepareReceiptForSave } from "@/lib/server/groceries"
+import { buildAiUsage } from "@/lib/server/ai-usage"
 import type { Receipt, ReceiptItem } from "@/lib/types/receipt"
+import { parseEuropeanDecimal } from "@/lib/utils/european-decimal"
 import { normalizeGroceryCategory } from "@/lib/utils/grocery-categories"
 import { translateGroceryItemName } from "@/lib/utils/grocery-translate"
 import { assertSafeRemoteUrl } from "@/lib/utils/ssrf"
@@ -12,7 +14,14 @@ import { assertSafeRemoteUrl } from "@/lib/utils/ssrf"
 export interface GroceryReceiptScanResult {
   answer: string
   draft: Omit<Receipt, "id" | "createdAt" | "updatedAt">
-  usage: { inputTokens: number; outputTokens: number; totalTokens: number }
+  usage: {
+    inputTokens: number
+    outputTokens: number
+    totalTokens: number
+    estimatedCostUsd?: number | null
+    durationMs?: number
+    modelId?: string
+  }
 }
 
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024
@@ -23,7 +32,8 @@ function emptyDraft(uid: string, note: string): GroceryReceiptScanResult {
     draft: {
       receiptNumber: "",
       storeName: "",
-      receiptDate: new Date().toISOString().slice(0, 10),
+      receiptDate: "",
+      receiptDateUnknown: true,
       userId: uid,
       kind: "grocery",
       originalCurrency: "DKK",
@@ -44,8 +54,16 @@ function parseModelJson(text: string): Record<string, unknown> {
 }
 
 function asNumber(value: unknown, fallback = 0): number {
+  const parsed = parseEuropeanDecimal(value)
+  if (parsed != null) return parsed
   const n = typeof value === "number" ? value : Number(value)
   return Number.isFinite(n) ? n : fallback
+}
+
+function optionalNumber(value: unknown): number | undefined {
+  if (value == null || value === "") return undefined
+  const parsed = parseEuropeanDecimal(value)
+  return parsed == null ? undefined : parsed
 }
 
 export async function loadReceiptImageBytes(params: {
@@ -100,6 +118,7 @@ export async function parseGroceryReceiptImage(
   }
 
   const modelId = getGeminiModelId()
+  const started = Date.now()
   const { text, usage } = await generateText({
     model: google(modelId),
     messages: [
@@ -134,30 +153,48 @@ export async function parseGroceryReceiptImage(
     const name = String(item.name || `Item ${index + 1}`).trim()
     const discountedPrice = asNumber(item.discountedPrice)
     const originalPrice = asNumber(item.originalPrice, discountedPrice)
+    const quantity = optionalNumber(item.quantity)
+    const packSize = optionalNumber(item.packSize)
     return {
       id: String(index + 1),
       productId: "",
       name,
       nameEn: translateGroceryItemName(name, String(item.nameEn || "")),
       category: normalizeGroceryCategory(item.category, "other"),
-      quantity: Math.max(1, asNumber(item.quantity, 1)),
+      quantity: quantity ?? 1,
+      quantityUnknown: quantity == null,
+      packSize,
+      packSizeUnknown: packSize == null,
+      unit: String(item.unit || "").trim() || undefined,
+      brand: String(item.brand || "").trim() || undefined,
+      barcode: String(item.barcode || "").trim() || undefined,
       originalPrice,
       discountedPrice,
+      lineTotal: optionalNumber(item.lineTotal) ?? discountedPrice * (quantity ?? 1),
+      sourceLine: index + 1,
+      extractionConfidence: optionalNumber(item.confidence),
+      reconciliationStatus: "extracted",
     }
   })
+
+  const rawDate = String(parsed.receiptDate || "").trim()
+  const receiptDate = /^\d{4}-\d{2}-\d{2}/.test(rawDate) ? rawDate.slice(0, 10) : ""
 
   const draftInput = {
     receiptNumber: String(parsed.receiptNumber || "").trim() || "scanned-receipt",
     storeName: String(parsed.storeName || "").trim() || "Unknown shop",
     storeAddress: String(parsed.storeAddress || "").trim() || undefined,
-    receiptDate: String(parsed.receiptDate || new Date().toISOString()).slice(0, 10),
+    receiptDate,
+    receiptDateUnknown: !receiptDate,
     userId: uid,
     kind: parsed.kind === "household" ? "household" : "grocery",
     originalCurrency: String(parsed.originalCurrency || "DKK"),
-    totalOriginal: asNumber(parsed.totalOriginal) || undefined,
-    vatOriginal: parsed.vatOriginal == null ? undefined : asNumber(parsed.vatOriginal),
+    totalOriginal: optionalNumber(parsed.totalOriginal),
+    vatOriginal: optionalNumber(parsed.vatOriginal),
     notes: String(parsed.notes || "").trim() || undefined,
     totalAmount: 0,
+    ocrConfidence: optionalNumber(parsed.ocrConfidence),
+    processingStatus: items.length ? "extracted" : "partial",
     items: items.length
       ? items
       : [
@@ -166,23 +203,36 @@ export async function parseGroceryReceiptImage(
             productId: "",
             name: "Unreadable item",
             quantity: 1,
+            quantityUnknown: true,
             discountedPrice: 0,
+            reconciliationStatus: "needs_review",
           },
         ],
   } as Omit<Receipt, "id" | "createdAt" | "updatedAt">
 
   const draft = await prepareReceiptForSave(uid, draftInput, { persistStore: false })
+  const usageSnap = buildAiUsage({
+    modelId,
+    inputTokens: usage?.inputTokens,
+    outputTokens: usage?.outputTokens,
+    totalTokens: usage?.totalTokens,
+    durationMs: Date.now() - started,
+    success: true,
+  })
   const answer =
     String(parsed.answer || "").trim() ||
-    `${draft.storeName} ${draft.receiptDate}: ${draft.items.length} items, ${draft.totalOriginal?.toFixed(2)} ${draft.originalCurrency} → ${draft.totalAmount.toFixed(2)} ${draft.homeCurrency}.`
+    `${draft.storeName} ${draft.receiptDate || "unknown date"}: ${draft.items.length} items, ${draft.totalOriginal?.toFixed(2)} ${draft.originalCurrency} → ${draft.totalAmount.toFixed(2)} ${draft.homeCurrency}.`
 
   return {
     answer,
-    draft,
+    draft: { ...draft, lastAiUsage: usageSnap },
     usage: {
-      inputTokens: usage?.inputTokens ?? 0,
-      outputTokens: usage?.outputTokens ?? 0,
-      totalTokens: usage?.totalTokens ?? 0,
+      inputTokens: usageSnap.inputTokens,
+      outputTokens: usageSnap.outputTokens,
+      totalTokens: usageSnap.totalTokens,
+      estimatedCostUsd: usageSnap.estimatedCostUsd,
+      durationMs: usageSnap.durationMs,
+      modelId,
     },
   }
 }

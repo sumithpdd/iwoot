@@ -27,6 +27,26 @@ export interface ReceiptItem {
   /** Home-currency list line total */
   originalHome?: number
   discountHome?: number
+  packSize?: number
+  unit?: string
+  brand?: string
+  barcode?: string
+  aliases?: string[]
+  subcategory?: string
+  sourceLine?: number
+  extractionConfidence?: number
+  quantityUnknown?: boolean
+  packSizeUnknown?: boolean
+  reconciliationStatus?:
+    | "extracted"
+    | "linked"
+    | "created"
+    | "discount"
+    | "needs_review"
+    | "excluded"
+  /** Paid line total after discount when qty is unknown */
+  lineTotal?: number
+  excludedReason?: string
   createdAt?: string
   updatedAt?: string
 }
@@ -41,6 +61,11 @@ export interface Receipt {
   storeAddress?: string
   storeWebsite?: string
   receiptDate: string // ISO date string
+  receiptDateUnknown?: boolean
+  purchaseDate?: string
+  deliveryDate?: string
+  documentDate?: string
+  receiptTime?: string
   items: ReceiptItem[]
   /** Home-currency total (GBP by default) for inventory and grocery receipts */
   totalAmount: number
@@ -63,6 +88,34 @@ export interface Receipt {
   discountOriginal?: number
   discountHome?: number
   vatOriginal?: number
+  processingStatus?:
+    | "saved"
+    | "extracted"
+    | "partial"
+    | "reconciled"
+    | "needs_review"
+  ocrConfidence?: number
+  reconciliation?: {
+    extractedItemCount: number
+    linkedOrCreatedCount: number
+    unresolvedCount: number
+    lineTotalOriginal: number
+    printedTotalOriginal: number | null
+    differenceOriginal: number | null
+    ocrConfidence: number | null
+    processingStatus: string
+  }
+  lastAiUsage?: {
+    provider: string
+    modelId: string
+    inputTokens: number
+    outputTokens: number
+    totalTokens: number
+    durationMs: number
+    estimatedCostUsd: number | null
+    success: boolean
+    cached: boolean
+  }
   createdAt?: string
   updatedAt?: string
 }

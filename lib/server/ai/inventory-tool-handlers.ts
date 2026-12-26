@@ -37,10 +37,13 @@ import {
 } from "@/lib/server/resale/brands"
 import {
   attachProductImages,
+  auditProductImages,
+  cacheExternalProductImages,
   createMediaUploadSession,
   finalizeMediaUpload,
   listProductMedia,
   removeProductMedia,
+  reorderProductImages,
   replaceProductImages,
   setPrimaryProductImage,
   updateProductMedia,
@@ -66,7 +69,29 @@ import {
   prepareReceiptForSave,
   readUserSettings,
   saveUserSettings,
+  searchGroceryPurchases,
 } from "@/lib/server/groceries"
+import {
+  auditGroceryReceipts,
+  compareGroceryPrices,
+  findUnprocessedReceipts,
+  getReceiptForUser,
+  getReceiptLineItems,
+  linkReceiptToProduct,
+  listReceiptsForUser,
+  reconcileReceiptForUser,
+  reprocessReceiptForUser,
+  searchReceipts,
+  updateReceiptLine,
+} from "@/lib/server/receipt-ops"
+import { searchIwoot } from "@/lib/server/search-iwoot"
+import { catalogueAudit } from "@/lib/server/catalogue-audit"
+import {
+  appendProductHistoryEvent,
+  getProductHistory,
+  updateProductPurchaseDetails,
+} from "@/lib/server/product-history"
+import { migrationDryRun } from "@/lib/server/migration-dry-run"
 import {
   createReceiptDoc,
   listReceiptsByUser,
@@ -502,6 +527,180 @@ export function createInventoryToolHandlers(uid: string) {
       const overview = await groceryOverview(uid)
       return { homeCurrency: overview.homeCurrency, shops: overview.shops }
     },
+
+    search_iwoot: (args: Parameters<typeof searchIwoot>[1]) => searchIwoot(uid, args),
+
+    list_receipts: (args: Parameters<typeof listReceiptsForUser>[1]) =>
+      listReceiptsForUser(uid, args ?? {}),
+
+    search_receipts: (args: Parameters<typeof searchReceipts>[1]) =>
+      searchReceipts(uid, args),
+
+    get_receipt: (args: { receiptId: string }) =>
+      getReceiptForUser(uid, args.receiptId),
+
+    get_receipt_line_items: (args: { receiptId: string }) =>
+      getReceiptLineItems(uid, args.receiptId),
+
+    reconcile_receipt: (args: { receiptId: string }) =>
+      reconcileReceiptForUser(uid, args.receiptId),
+
+    reprocess_receipt: (args: { receiptId: string; dryRun?: boolean }) =>
+      reprocessReceiptForUser(uid, args),
+
+    find_unprocessed_receipts: () => findUnprocessedReceipts(uid),
+
+    process_receipt: async (args: {
+      imageUrl?: string
+      base64?: string
+      mimeType?: string
+    }) => {
+      const image = await loadReceiptImageBytes(args)
+      return parseGroceryReceiptImage(uid, image)
+    },
+
+    prepare_document_upload: (
+      args: Parameters<typeof createMediaUploadSession>[1]
+    ) => createMediaUploadSession(uid, { ...args, kind: args.kind || "document" }),
+
+    upload_receipt: async (args: {
+      receiptNumber?: string
+      storeName?: string
+      receiptDate?: string
+      imageUrl?: string
+      base64?: string
+      mimeType?: string
+    }) => {
+      const parsed = await (async () => {
+        if (args.imageUrl || args.base64) {
+          const image = await loadReceiptImageBytes(args)
+          return parseGroceryReceiptImage(uid, image)
+        }
+        return null
+      })()
+      return {
+        ok: true as const,
+        saved: false,
+        draft: parsed?.draft ?? null,
+        note: "Review the draft, then call upsert_grocery_receipt. Saving the image alone does not process line items.",
+      }
+    },
+
+    link_receipt_to_product: (
+      args: Parameters<typeof linkReceiptToProduct>[1]
+    ) => linkReceiptToProduct(uid, args),
+
+    update_receipt_line: (args: Parameters<typeof updateReceiptLine>[1]) =>
+      updateReceiptLine(uid, args),
+
+    list_grocery_purchases: (args: {
+      query?: string
+      category?: string
+      period?: "all" | "this_week" | "last_week" | "this_month" | "last_month"
+    }) => searchGroceryPurchases(uid, args),
+
+    search_grocery_purchases: (args: {
+      query?: string
+      category?: string
+      period?: "all" | "this_week" | "last_week" | "this_month" | "last_month"
+      storeName?: string
+    }) => searchGroceryPurchases(uid, args),
+
+    get_grocery_purchase_history: (args: {
+      query?: string
+      category?: string
+      period?: "all" | "this_week" | "last_week" | "this_month" | "last_month"
+    }) => searchGroceryPurchases(uid, args),
+
+    get_grocery_receipt_items: (args: { receiptId: string }) =>
+      getReceiptLineItems(uid, args.receiptId),
+
+    upsert_grocery_purchase: async (args: {
+      receiptNumber: string
+      storeName: string
+      receiptDate: string
+      kind?: "grocery" | "household"
+      originalCurrency?: string
+      totalOriginal?: number
+      notes?: string
+      items: Array<{
+        name: string
+        nameEn?: string
+        category?: string
+        quantity?: number
+        originalPrice?: number
+        discountedPrice: number
+      }>
+    }) => {
+      const h = createInventoryToolHandlers(uid)
+      return h.upsert_grocery_receipt(args)
+    },
+
+    compare_grocery_prices: (args: { query: string }) =>
+      compareGroceryPrices(uid, args),
+
+    get_grocery_spending: () => grocerySpendSummary(uid),
+
+    audit_grocery_receipts: () => auditGroceryReceipts(uid),
+
+    prepare_image_upload: (
+      args: Parameters<typeof createMediaUploadSession>[1]
+    ) => createMediaUploadSession(uid, args),
+
+    attach_product_image: (args: Parameters<typeof uploadProductImage>[1]) =>
+      uploadProductImage(uid, args),
+
+    add_product_image_from_url: (
+      args: Parameters<typeof uploadProductImage>[1]
+    ) => uploadProductImage(uid, { ...args, source: args.source || "url" }),
+
+    list_product_images: (args: Parameters<typeof listProductMedia>[1]) =>
+      listProductMedia(uid, args),
+
+    update_image_metadata: (args: Parameters<typeof updateProductMedia>[1]) =>
+      updateProductMedia(uid, args),
+
+    reorder_product_images: (
+      args: Parameters<typeof reorderProductImages>[1]
+    ) => reorderProductImages(uid, args),
+
+    remove_product_image: (args: Parameters<typeof removeProductMedia>[1]) =>
+      removeProductMedia(uid, args),
+
+    audit_product_images: (args?: Parameters<typeof auditProductImages>[1]) =>
+      auditProductImages(uid, args ?? {}),
+
+    attach_product_document: (
+      args: Parameters<typeof uploadProductDocument>[1]
+    ) => uploadProductDocument(uid, args),
+
+    cache_external_product_images: (
+      args: Parameters<typeof cacheExternalProductImages>[1]
+    ) => cacheExternalProductImages(uid, args),
+
+    audit_inventory_catalogue: (
+      args?: Parameters<typeof catalogueAudit>[1]
+    ) => catalogueAudit(uid, args ?? { dryRun: true }),
+
+    enrich_product: (args: Parameters<typeof updateProductFields>[1]) =>
+      updateProductFields(uid, args),
+
+    find_missing_product_information: (
+      args?: Parameters<typeof catalogueAudit>[1]
+    ) => catalogueAudit(uid, args ?? { dryRun: true }),
+
+    get_product_history: (args: { productId: string }) =>
+      getProductHistory(uid, args.productId),
+
+    append_product_history: (
+      args: Parameters<typeof appendProductHistoryEvent>[1]
+    ) => appendProductHistoryEvent(uid, args),
+
+    update_product_purchase_details: (
+      args: Parameters<typeof updateProductPurchaseDetails>[1]
+    ) => updateProductPurchaseDetails(uid, args),
+
+    migration_dry_run: () => migrationDryRun(uid),
   }
 }
 

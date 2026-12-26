@@ -77,6 +77,13 @@ export type UpsertHaveProductInput = {
   soldWhere?: string
   specifications?: Record<string, string>
   imageUrls?: string[]
+  dateUnknown?: boolean
+  purchaseGroupId?: string
+  allocatedCost?: number
+  purchaseGroupTotal?: number
+  tradeInCredit?: number
+  warrantyRegistered?: boolean
+  warrantyReminderDate?: string
   ownershipStatus?: OwnershipStatus
   orderReference?: string
   purchaseUrl?: string
@@ -86,11 +93,11 @@ export type UpsertHaveProductInput = {
   rejectDuplicate?: boolean
 }
 
-function normalizeDate(raw?: string): string {
+function normalizeDate(raw?: string): { date: string; dateUnknown: boolean } {
   if (raw && /^\d{4}-\d{2}-\d{2}/.test(raw.trim())) {
-    return raw.trim().slice(0, 10)
+    return { date: raw.trim().slice(0, 10), dateUnknown: false }
   }
-  return new Date().toISOString().slice(0, 10)
+  return { date: "", dateUnknown: true }
 }
 
 export async function upsertHaveProduct(
@@ -169,7 +176,17 @@ export async function upsertHaveProduct(
       priceBought: input.priceBought,
       priceBoughtUnknown: input.priceBoughtUnknown,
       originalPrice: input.originalPrice,
-      date: input.date !== undefined ? normalizeDate(input.date) : undefined,
+      date:
+        input.date !== undefined ? normalizeDate(input.date).date : undefined,
+      dateUnknown:
+        input.dateUnknown ??
+        (input.date !== undefined ? normalizeDate(input.date).dateUnknown : undefined),
+      purchaseGroupId: input.purchaseGroupId,
+      allocatedCost: input.allocatedCost,
+      purchaseGroupTotal: input.purchaseGroupTotal,
+      tradeInCredit: input.tradeInCredit,
+      warrantyRegistered: input.warrantyRegistered,
+      warrantyReminderDate: input.warrantyReminderDate,
       model: input.model,
       sku: input.sku,
       color: input.color,
@@ -275,7 +292,14 @@ export async function upsertHaveProduct(
     originalPrice,
     priceBought,
     priceBoughtUnknown: priceUnknown || undefined,
-    date: normalizeDate(input.date),
+    date: normalizeDate(input.date).date,
+    dateUnknown: input.dateUnknown ?? normalizeDate(input.date).dateUnknown,
+    purchaseGroupId: input.purchaseGroupId,
+    allocatedCost: input.allocatedCost,
+    purchaseGroupTotal: input.purchaseGroupTotal,
+    tradeInCredit: input.tradeInCredit,
+    warrantyRegistered: input.warrantyRegistered,
+    warrantyReminderDate: input.warrantyReminderDate,
     userId: uid,
     model: input.model,
     sku: input.sku,

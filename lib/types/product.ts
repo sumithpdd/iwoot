@@ -23,13 +23,18 @@ export type {
 
 export type ProductMediaCategory =
   | "product_photo"
+  | "personal_photo"
   | "packaging"
+  | "accessories"
   | "serial_label"
   | "receipt"
   | "invoice"
   | "warranty"
   | "contract"
   | "condition_evidence"
+  | "defect"
+  | "lifestyle"
+  | "ai_enhanced"
   | "resale_photo"
   | "other"
 
@@ -50,6 +55,44 @@ export interface ProductImageEntry {
   source?: string
   checksum?: string
   sizeBytes?: number
+  /** Original remote URL when the file was imported into Storage */
+  sourceUrl?: string
+  width?: number
+  height?: number
+}
+
+export type ProductHistoryEventType =
+  | "researched"
+  | "price_checked"
+  | "purchased"
+  | "invoice_attached"
+  | "delivered"
+  | "setup_completed"
+  | "warranty_registered"
+  | "maintenance"
+  | "listed_for_sale"
+  | "offer_received"
+  | "sold"
+  | "traded_in"
+  | "returned"
+  | "note"
+  | "ai_extracted"
+
+export type ProductHistoryEvidenceKind =
+  | "fact"
+  | "user_note"
+  | "research"
+  | "recommendation"
+  | "ai_extracted"
+
+export interface ProductHistoryEvent {
+  id: string
+  type: ProductHistoryEventType
+  at: string
+  source: string
+  summary: string
+  evidenceKind: ProductHistoryEvidenceKind
+  attachmentIds?: string[]
 }
 
 export type ProductRelationType =
@@ -94,8 +137,10 @@ export interface BaseProduct {
   brandId?: string | null
   website: string
   originalPrice: number
-  /** Purchase or listing date (from the form) */
+  /** Purchase or listing date (from the form). Empty when `dateUnknown`. */
   date: string // ISO date string
+  /** True when the purchase/listing date is not known. Never default this to today. */
+  dateUnknown?: boolean
   userId: string
   createdAt?: string
   updatedAt?: string
@@ -131,6 +176,7 @@ export interface BaseProduct {
   relatedProducts?: ProductRelationship[]
   /** Documents stored as media entries with receipt/invoice categories, plus optional receiptId */
   documents?: ProductImageEntry[]
+  historyEvents?: ProductHistoryEvent[]
 }
 
 export interface WantProduct extends BaseProduct {
@@ -161,7 +207,17 @@ export interface HaveProduct extends BaseProduct {
   storeId?: string | null
   purchaseLocation?: string
   warrantyExpiry?: string
+  warrantyRegistered?: boolean
+  warrantyReminderDate?: string
+  warrantyDocumentIds?: string[]
   receiptId?: string // Link to receipt if purchased with receipt
+  /** Shared invoice / order for multi-item purchases */
+  purchaseGroupId?: string
+  /** This unit's share of the invoice total */
+  allocatedCost?: number
+  /** Invoice total for the purchase group (stored on each member for display) */
+  purchaseGroupTotal?: number
+  tradeInCredit?: number
   /** Where the item is or was listed (marketplaces, classifieds, etc.) */
   listingPlatforms?: string[]
   /** not_listed → selling → sold */

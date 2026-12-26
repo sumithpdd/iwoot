@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useState, useRef } from "react"
+import { useCallback, useEffect, useState, useRef } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -54,6 +54,7 @@ export default function ImageUpload({
   const [uploading, setUploading] = useState(false)
   const [downloadingZip, setDownloadingZip] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  const cameraInputRef = useRef<HTMLInputElement>(null)
   const [tagDraft, setTagDraft] = useState<Record<number, string>>({})
 
   const handleDownloadAll = async () => {
@@ -76,26 +77,25 @@ export default function ImageUpload({
     }
   }
 
-  const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const files = event.target.files
-    if (!files || files.length === 0) return
-
-    const fileArray = Array.from(files)
+  const uploadFiles = async (fileArray: File[]) => {
+    if (!fileArray.length) return
     const remainingSlots = maxImages - images.length
-
     if (fileArray.length > remainingSlots) {
       alert(`You can only upload ${remainingSlots} more image(s)`)
       return
     }
 
     setUploading(true)
-
     try {
       const newUrls = await uploadImagesViaApi(getToken, fileArray, folder, {
         productId,
         receiptId,
       })
-      const additions: ProductImageEntry[] = newUrls.map((url) => ({ url, tags: [] }))
+      const additions: ProductImageEntry[] = newUrls.map((url) => ({
+        url,
+        tags: [],
+        mediaCategory: folder === "products" ? "product_photo" : "receipt",
+      }))
       onImagesChange([...images, ...additions])
     } catch (error: unknown) {
       console.error("Upload error:", error)
@@ -108,6 +108,27 @@ export default function ImageUpload({
       }
     }
   }
+
+  const handleFileSelect = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const files = event.target.files
+    if (!files || files.length === 0) return
+    await uploadFiles(Array.from(files))
+  }
+
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      if (disabled || uploading) return
+      const files = [...(event.clipboardData?.files || [])].filter((file) =>
+        file.type.startsWith("image/")
+      )
+      if (files.length) {
+        event.preventDefault()
+        void uploadFiles(files)
+      }
+    }
+    window.addEventListener("paste", onPaste)
+    return () => window.removeEventListener("paste", onPaste)
+  })
 
   const handleRemoveImage = async (index: number) => {
     const imageUrl = images[index]?.url
@@ -171,13 +192,26 @@ export default function ImageUpload({
   }
 
   return (
-    <div className="space-y-2">
+    <div
+      className="space-y-2"
+      onDragOver={(event) => {
+        event.preventDefault()
+      }}
+      onDrop={(event) => {
+        event.preventDefault()
+        if (disabled || uploading) return
+        const files = [...event.dataTransfer.files].filter((file) =>
+          file.type.startsWith("image/") || file.type === "application/pdf"
+        )
+        void uploadFiles(files)
+      }}
+    >
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0 flex-1">
           <Label>Images</Label>
           <p className="mt-1 text-xs text-muted-foreground">
-            Drag in files or add a URL. Reorder so your best photo is first. Optional tags help you remember (e.g.
-            &quot;serial&quot;, &quot;defect&quot;).
+            Drag and drop, paste, use the camera, or add a URL. Reorder so your best product photo is first.
+            Receipts should be tagged as receipts, not used as the card thumbnail.
           </p>
         </div>
         {folder === "products" && productId && images.length > 0 && (
@@ -346,11 +380,28 @@ export default function ImageUpload({
               <ImageIcon className="h-4 w-4" />
               Add URL
             </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => cameraInputRef.current?.click()}
+              disabled={uploading}
+            >
+              Camera
+            </Button>
             <input
               ref={fileInputRef}
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp,image/heic,image/heif,.heic"
               multiple
+              onChange={handleFileSelect}
+              className="hidden"
+              disabled={uploading}
+            />
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
               onChange={handleFileSelect}
               className="hidden"
               disabled={uploading}

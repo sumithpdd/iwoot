@@ -1,24 +1,11 @@
 import type {
   ProductImageEntry,
-  ProductMediaCategory,
   ProductMediaVisibility,
 } from "@/lib/types/product"
+import { isProductMediaCategory } from "@/lib/utils/product-media-categories"
 
 const MAX_TAGS_PER_IMAGE = 20
 const MAX_TAG_LENGTH = 50
-
-const MEDIA_CATEGORIES = new Set<ProductMediaCategory>([
-  "product_photo",
-  "packaging",
-  "serial_label",
-  "receipt",
-  "invoice",
-  "warranty",
-  "contract",
-  "condition_evidence",
-  "resale_photo",
-  "other",
-])
 
 function optionalString(v: unknown): string | undefined {
   if (typeof v !== "string") return undefined
@@ -41,8 +28,8 @@ function copyMediaMeta(
   const id = optionalString(from.id)
   if (id) to.id = id
   const cat = optionalString(from.mediaCategory)
-  if (cat && MEDIA_CATEGORIES.has(cat as ProductMediaCategory)) {
-    to.mediaCategory = cat as ProductMediaCategory
+  if (cat && isProductMediaCategory(cat)) {
+    to.mediaCategory = cat
   }
   const description = optionalString(from.description)
   if (description) to.description = description
@@ -64,6 +51,12 @@ function copyMediaMeta(
   if (checksum) to.checksum = checksum
   const sizeBytes = optionalNumber(from.sizeBytes)
   if (sizeBytes !== undefined) to.sizeBytes = sizeBytes
+  const sourceUrl = optionalString(from.sourceUrl)
+  if (sourceUrl) to.sourceUrl = sourceUrl
+  const width = optionalNumber(from.width)
+  if (width !== undefined) to.width = width
+  const height = optionalNumber(from.height)
+  if (height !== undefined) to.height = height
 }
 
 /**

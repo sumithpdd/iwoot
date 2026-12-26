@@ -12,12 +12,18 @@ import {
 import { Button } from "@/components/ui/button"
 import { formatMoney } from "@/lib/utils/currency"
 import { groceryItemDisplayName } from "@/lib/utils/grocery-translate"
+import { reconcileReceipt } from "@/lib/utils/receipt-reconciliation"
+import { Input } from "@/components/ui/input"
+import { ReceiptService } from "@/lib/services/receipt.service"
+import { useState } from "react"
 
 interface GroceryReceiptDetailProps {
   receipt: Receipt | null
   homeCurrency: string
   onClose: () => void
   onEdit: (receipt: Receipt) => void
+  getToken?: () => Promise<string | null>
+  onChanged?: () => void
 }
 
 export default function GroceryReceiptDetail({
@@ -25,10 +31,25 @@ export default function GroceryReceiptDetail({
   homeCurrency,
   onClose,
   onEdit,
+  getToken,
+  onChanged,
 }: GroceryReceiptDetailProps) {
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [draftName, setDraftName] = useState("")
   if (!receipt) return null
   const currency = receipt.homeCurrency || homeCurrency
   const originalCurrency = receipt.originalCurrency || currency
+  const recon = receipt.reconciliation || reconcileReceipt(receipt)
+
+  const saveLine = async (itemId: string) => {
+    if (!getToken) return
+    const items = receipt.items.map((item) =>
+      item.id === itemId ? { ...item, name: draftName || item.name } : item
+    )
+    await ReceiptService.updateReceipt(getToken, receipt.id!, { items })
+    setEditingId(null)
+    onChanged?.()
+  }
 
   return (
     <Dialog open={Boolean(receipt)} onOpenChange={(open) => !open && onClose()}>
@@ -60,6 +81,37 @@ export default function GroceryReceiptDetail({
               <span>Home total</span>
               <span>{formatMoney(receipt.totalAmount, currency)}</span>
             </div>
+            <div className="flex justify-between">
+              <span>Extracted items</span>
+              <span>{recon.extractedItemCount}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Unresolved lines</span>
+              <span>{recon.unresolvedCount}</span>
+            </div>
+            <div className="flex justify-between">
+              <span>Reconciliation difference</span>
+              <span>
+                {recon.differenceOriginal == null
+                  ? "unknown"
+                  : `${recon.differenceOriginal.toFixed(2)} ${originalCurrency}`}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span>Processing</span>
+              <span>{recon.processingStatus}</span>
+            </div>
+            {receipt.lastAiUsage && (
+              <div className="flex justify-between">
+                <span>AI tokens</span>
+                <span>
+                  {receipt.lastAiUsage.totalTokens}
+                  {receipt.lastAiUsage.estimatedCostUsd != null
+                    ? ` · ~$${receipt.lastAiUsage.estimatedCostUsd}`
+                    : ""}
+                </span>
+              </div>
+            )}
             {(receipt.discountOriginal ?? 0) > 0 && (
               <div className="flex justify-between">
                 <span>Discount</span>
@@ -105,13 +157,35 @@ export default function GroceryReceiptDetail({
                 return (
                   <tr key={item.id} className="border-b align-top">
                     <td className="py-2">
-                      <div>{names.original}</div>
-                      {names.english && (
-                        <div className="text-muted-foreground">{names.english}</div>
+                      {editingId === item.id ? (
+                        <div className="flex gap-1">
+                          <Input
+                            value={draftName}
+                            onChange={(e) => setDraftName(e.target.value)}
+                            className="h-8"
+                          />
+                          <Button size="sm" onClick={() => void saveLine(item.id)}>
+                            Save
+                          </Button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          className="text-left"
+                          onClick={() => {
+                            setEditingId(item.id)
+                            setDraftName(item.name || "")
+                          }}
+                        >
+                          <div>{names.original}</div>
+                          {names.english && (
+                            <div className="text-muted-foreground">{names.english}</div>
+                          )}
+                        </button>
                       )}
                     </td>
                     <td className="capitalize">{String(item.category || "other").replace("_", " ")}</td>
-                    <td>{qty}</td>
+                    <td>{item.quantityUnknown ? "unknown" : qty}</td>
                     <td>
                       {(item.originalPrice ?? item.discountedPrice).toFixed(2)} {originalCurrency}
                     </td>

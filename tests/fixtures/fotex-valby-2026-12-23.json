@@ -1,0 +1,21 @@
+{
+  "storeName": "Føtex Valby",
+  "receiptDate": "2026-12-23",
+  "receiptNumber": "2105-51-773-5",
+  "originalCurrency": "DKK",
+  "items": [
+    {
+      "name": "Salling Mandler, 200g",
+      "nameEn": "Salling almonds 200 g",
+      "quantity": 1,
+      "discountedPrice": 19.69
+    },
+    {
+      "name": "Cashewnødder",
+      "nameEn": "Cashew nuts",
+      "discountedPrice": 115.14,
+      "quantityUnknown": true,
+      "packSizeUnknown": true
+    }
+  ]
+}

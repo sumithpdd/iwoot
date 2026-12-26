@@ -26,7 +26,9 @@ Server ignores client-supplied `userId`.
 | GET | `/api/receipts/by-product/[productId]` | |
 | GET/PATCH | `/api/settings` | Home currency (default `GBP`) |
 | GET | `/api/groceries` | Shopping receipts plus weekly / category / item spend and shop visits |
-| GET | `/api/groceries/history` | `q`, `category`, `period` (`all`, `this_week`, `last_week`, `this_month`, `last_month`) |
+| GET | `/api/groceries/history` | `q`, `category`, `period` (`all`, `this_week`, `last_week`, `this_month`, `last_month`). `q` matches Danish till text and English names |
+| GET | `/api/audit` | Dry-run catalogue audit. `?migration=1` returns the read-only migration report |
+| GET | `/api/search` | `q` — unified `search_iwoot` |
 | GET/POST | `/api/stores`, `/api/brands` | |
 | PATCH/DELETE | `/api/stores/[id]`, `/api/brands/[id]` | |
 | GET/POST | `/api/want-baskets` | |

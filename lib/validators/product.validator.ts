@@ -66,7 +66,7 @@ export function validateProduct(
     errors.push("Original price must be greater than 0")
   }
 
-  if (!product.date || !isValidDate(product.date)) {
+  if (!product.dateUnknown && (!product.date || !isValidDate(product.date))) {
     errors.push("Valid date is required")
   }
 
@@ -167,7 +167,11 @@ export function validateProductUpdate(
   }
 
   // Validate date if provided
-  if (updates.date !== undefined && !isValidDate(updates.date)) {
+  if (
+    updates.date !== undefined &&
+    updates.date !== "" &&
+    !isValidDate(updates.date)
+  ) {
     errors.push("Date must be a valid date")
   }
 

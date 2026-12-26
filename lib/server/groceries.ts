@@ -18,8 +18,13 @@ import {
 } from "@/lib/types/receipt"
 import type { UserSettings } from "@/lib/types/user-settings"
 import { convertAmount, normalizeCurrencyCode, roundMoney } from "@/lib/utils/currency"
-import { normalizeGroceryCategory } from "@/lib/utils/grocery-categories"
+import { parseEuropeanDecimal } from "@/lib/utils/european-decimal"
+import {
+  grocerySearchNeedles,
+  normalizeGroceryCategory,
+} from "@/lib/utils/grocery-categories"
 import { translateGroceryItemName } from "@/lib/utils/grocery-translate"
+import { reconcileReceipt } from "@/lib/utils/receipt-reconciliation"
 import { buildStoreInsights } from "@/lib/utils/store-visits"
 import {
   groceryCategorySpend,
@@ -99,42 +104,71 @@ export async function prepareReceiptForSave(
     receipt.originalCurrency || homeCurrency,
     homeCurrency
   )
-  const fxDate = (receipt.fxDate || receipt.receiptDate).slice(0, 10)
+  const dateForFx = (receipt.fxDate || receipt.receiptDate || "").slice(0, 10)
 
   let fxRate = receipt.fxRate
   let fxSource = receipt.fxSource
   if (!fxRate || fxRate <= 0) {
-    const quote = await fetchFxRate({
-      date: fxDate,
-      from: originalCurrency,
-      to: homeCurrency,
-    })
-    fxRate = quote.rate
-    fxSource = quote.source
+    if (dateForFx) {
+      const quote = await fetchFxRate({
+        date: dateForFx,
+        from: originalCurrency,
+        to: homeCurrency,
+      })
+      fxRate = quote.rate
+      fxSource = quote.source
+    } else {
+      fxRate = 1
+      fxSource = "unknown-date"
+    }
   }
 
   const items: ReceiptItem[] = receipt.items.map((item, index) => {
     const name = (item.name || item.productId || `Item ${index + 1}`).trim()
-    const quantity = item.quantity || 1
-    const discountedPrice = item.discountedPrice
-    const originalPrice = item.originalPrice ?? discountedPrice
-    const discountAmount = roundMoney(Math.max(0, (originalPrice - discountedPrice) * quantity))
+    const quantityUnknown = item.quantityUnknown === true
+    const quantity = quantityUnknown ? item.quantity || 1 : item.quantity || 1
+    const discountedPrice =
+      parseEuropeanDecimal(item.discountedPrice) ?? item.discountedPrice
+    const originalPrice =
+      parseEuropeanDecimal(item.originalPrice) ??
+      item.originalPrice ??
+      discountedPrice
+    const lineTotal =
+      parseEuropeanDecimal(item.lineTotal) ??
+      roundMoney(discountedPrice * quantity)
+    const discountAmount = roundMoney(
+      Math.max(0, (originalPrice - discountedPrice) * quantity)
+    )
+    const nameEn = translateGroceryItemName(name, item.nameEn)
+    const aliases = [
+      ...new Set(
+        [...(item.aliases || []), name, nameEn, ...grocerySearchNeedles(nameEn)]
+          .map((a) => a.trim())
+          .filter(Boolean)
+          .slice(0, 24)
+      ),
+    ]
     return {
       ...item,
       id: item.id || String(index + 1),
       productId: item.productId?.trim() || groceryProductKey(name),
       name,
-      nameEn: translateGroceryItemName(name, item.nameEn),
+      nameEn,
+      aliases,
       category: normalizeGroceryCategory(item.category, "other"),
       quantity,
+      quantityUnknown: quantityUnknown || undefined,
       originalPrice,
       discountedPrice,
+      lineTotal,
       discountAmount,
       originalCurrency,
       homeCurrency,
-      paidHome: convertAmount(discountedPrice * quantity, fxRate),
+      paidHome: convertAmount(lineTotal, fxRate),
       originalHome: convertAmount(originalPrice * quantity, fxRate),
       discountHome: convertAmount(discountAmount, fxRate),
+      sourceLine: item.sourceLine ?? index + 1,
+      reconciliationStatus: item.reconciliationStatus || "created",
     }
   })
 
@@ -147,11 +181,18 @@ export async function prepareReceiptForSave(
       0
     )
   )
-  const totalOriginal = receipt.totalOriginal ?? linePaidOriginal
+  const totalOriginal =
+    parseEuropeanDecimal(receipt.totalOriginal) ??
+    receipt.totalOriginal ??
+    linePaidOriginal
   const discountOriginal =
     receipt.discountOriginal ?? roundMoney(Math.max(0, lineListOriginal - linePaidOriginal))
 
-  return {
+  const receiptDate = (receipt.receiptDate || "").trim()
+  const receiptDateUnknown =
+    receipt.receiptDateUnknown === true || !receiptDate
+
+  const prepared = {
     ...receipt,
     kind: receiptKind(receipt),
     storeId,
@@ -159,14 +200,27 @@ export async function prepareReceiptForSave(
     originalCurrency,
     homeCurrency,
     fxRate,
-    fxDate,
+    fxDate: dateForFx || undefined,
     fxSource,
     items,
+    receiptDate,
+    receiptDateUnknown: receiptDateUnknown || undefined,
     totalOriginal,
     subtotalOriginal: receipt.subtotalOriginal ?? lineListOriginal,
     discountOriginal,
     discountHome: convertAmount(discountOriginal, fxRate),
     totalAmount: convertAmount(totalOriginal, fxRate),
+    purchaseDate: receipt.purchaseDate || (receiptDateUnknown ? undefined : receiptDate),
+    documentDate: receipt.documentDate || (receiptDateUnknown ? undefined : receiptDate),
+  }
+
+  const reconciliation = reconcileReceipt(prepared)
+  return {
+    ...prepared,
+    reconciliation,
+    processingStatus:
+      receipt.processingStatus ||
+      (items.length ? reconciliation.processingStatus : "saved"),
   }
 }
 
@@ -184,6 +238,23 @@ export async function groceryOverview(uid: string) {
     categories: groceryCategorySpend(shopping),
     items: groceryItemSpend(shopping),
     shops: buildStoreInsights(stores, receipts),
+  }
+}
+
+export async function searchGroceryPurchases(
+  uid: string,
+  options: { query?: string; category?: string; period?: GroceryPeriod; storeName?: string }
+) {
+  const history = await groceryHistoryForUser(uid, options)
+  const store = options.storeName?.trim().toLowerCase()
+  const points = store
+    ? history.points.filter((p) => p.storeName.toLowerCase().includes(store))
+    : history.points
+  return {
+    ...history,
+    points,
+    latest: points[0] ?? null,
+    note: "Historical purchases only. This does not prove the item is still in the kitchen.",
   }
 }
 

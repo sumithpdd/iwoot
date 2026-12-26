@@ -55,8 +55,8 @@ export default function GroceryDashboard({
 }: GroceryDashboardProps) {
   const { toast } = useToast()
   const [detail, setDetail] = useState<Receipt | null>(null)
-  const [itemQuery, setItemQuery] = useState("milk")
-  const [category, setCategory] = useState("milk")
+  const [itemQuery, setItemQuery] = useState("")
+  const [category, setCategory] = useState("all")
   const [period, setPeriod] = useState<GroceryPeriod>("all")
   const [history, setHistory] = useState<GroceryHistoryResult | null>(null)
   const [ask, setAsk] = useState("What was the price of milk last month?")
@@ -72,10 +72,11 @@ export default function GroceryDashboard({
     () =>
       groceryPriceHistory(receipts, {
         query: itemQuery,
+        category: category === "all" ? undefined : category,
         period,
         homeCurrency,
       }),
-    [receipts, itemQuery, period, homeCurrency]
+    [receipts, itemQuery, category, period, homeCurrency]
   )
 
   const loadHistory = async () => {
@@ -257,13 +258,14 @@ export default function GroceryDashboard({
             <Input
               value={itemQuery}
               onChange={(e) => setItemQuery(e.target.value)}
-              placeholder="Item, e.g. milk"
+              placeholder="Search Mandler, almonds, nuts, Cashewnødder…"
             />
             <Select value={category} onValueChange={setCategory}>
               <SelectTrigger>
                 <SelectValue placeholder="Category" />
               </SelectTrigger>
               <SelectContent>
+                <SelectItem value="all">All categories</SelectItem>
                 {GROCERY_CATEGORIES.map((value) => (
                   <SelectItem key={value} value={value}>
                     {value.replace("_", " ")}
@@ -439,6 +441,8 @@ export default function GroceryDashboard({
       <GroceryReceiptDetail
         receipt={detail}
         homeCurrency={homeCurrency}
+        getToken={getToken}
+        onChanged={onChanged}
         onClose={() => setDetail(null)}
         onEdit={(receipt) => {
           setDetail(null)
