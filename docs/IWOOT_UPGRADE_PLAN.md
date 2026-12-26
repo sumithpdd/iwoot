@@ -86,7 +86,7 @@ Phase 2 keeps production inventory unchanged until the owner approves correction
 - Image pipeline: Sharp thumbnails, HEIC preview, optimisation, magic-byte checks, provenance, duplicate checksum, signed URL expiry, upload retry. Production HEIC, JPEG, URL import, and fake-byte reject were verified.
 - MCP protocol: Streamable HTTP `tools/list` and `tools/call` against production `/api/mcp` (90 tools, server `0.5.0`). ChatGPT file transfer uses `_meta["openai/fileParams"]` with a temporary `download_url`. Direct attachment bytes and browser-style signed PUT are not assumed for every ChatGPT session.
 - ChatGPT refresh steps: `docs/CHATGPT_MCP_SETUP.md`. Live ChatGPT chat was not exercised.
-- Production URL: https://iwoot.vercel.app. Commit `4fee5ae07ae4f8b9425c6a107ab1bff96c04a4e6` was the validated Phase 2 runtime.
+- Production URL: https://iwoot.vercel.app. Validated runtime `4fee5ae07ae4f8b9425c6a107ab1bff96c04a4e6`; current report deploy `ce37581a5690fe001022e3b19264cc4b97ae0df8`.
 - Production data corrections, Sonos purchase-group writes, and destructive migrations wait for explicit approval. Proposed corrections are in the validation report.
 
 ## Constraints

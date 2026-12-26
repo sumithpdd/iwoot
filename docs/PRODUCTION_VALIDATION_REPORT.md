@@ -7,14 +7,15 @@ Date: 26 December 2026. Production inventory was read. Catalogue corrections, So
 | Item | Value |
 |------|--------|
 | Production URL | https://iwoot.vercel.app |
-| Validated deployment | https://iwoot-jzhlfes5a-novo-wallet.vercel.app |
-| Deployment id | `dpl_vZPjebstxqaFbx5HKPxfiBza66Lg` |
-| Git commit | `4fee5ae07ae4f8b9425c6a107ab1bff96c04a4e6` |
+| Current deployment | https://iwoot-j7ailquq9-novo-wallet.vercel.app |
+| Deployment id | `dpl_6xMvaYkNWmSTabrLGXijWHD6mKMU` |
+| Git commit | `ce37581a5690fe001022e3b19264cc4b97ae0df8` |
+| Previous Phase 2 runtime | `4fee5ae07ae4f8b9425c6a107ab1bff96c04a4e6` (`dpl_vZPjebstxqaFbx5HKPxfiBza66Lg`) |
 | Status | Ready, aliased to production |
 | MCP server | `iwoot` `0.5.0`, 90 tools |
 | OAuth issuer | `https://iwoot.vercel.app` |
 
-A follow-up change in this report commit shows **AI usage not recorded** on grocery receipt details when `lastAiUsage` is empty. After that commit is deployed, receipt details should show the usage row even for older receipts.
+Authenticated MCP, grocery, image, and UI checks were first run against `4fee5ae`. After `ce37581` deployed, production was rechecked: login 200, unauthenticated API/MCP 401, 90 tools, 27 products, 3 grocery receipts, the eight Føtex queries, and receipt details showing **AI usage not recorded**.
 
 Automated checks on the Phase 2 tree: `npm test` 79/79, `npm run typecheck` passed, `npm run build` passed (existing `<img>` lint warning on grocery receipt photos).
 
@@ -40,7 +41,7 @@ Unauthenticated `/dashboard` redirected to `/login`. The login form rendered. Au
 | Product history and warranty | Pass | History tab showed purchase date and “Warranty expiry: not recorded” |
 | Mobile and desktop layouts | Pass | Desktop dashboard; mobile header actions wrap to icons; quality counts remain readable |
 
-Grocery receipts on production still have `lastAiUsage: null` because they were saved before usage capture. Live grocery-price lookup returned 995 tokens, `estimatedCostUsd: null`, success true, model `gemini-flash-latest`. The UI formats a null cost as `cost unavailable`.
+Grocery receipts on production still have `lastAiUsage: null` because they were saved before usage capture. After `ce37581`, Føtex `2105-51-773-5` details show **AI usage not recorded**. Live grocery-price lookup returned 995 tokens, `estimatedCostUsd: null`, success true, model `gemini-flash-latest`. The UI formats a null cost as `cost unavailable`.
 
 ## MCP capability verification
 
@@ -299,7 +300,7 @@ Do not copy current Richer Sounds shelf prices into `priceBought`. Those prices 
 - ChatGPT custom app refresh and a live ChatGPT conversation were not performed here
 - MCP tools do not declare `outputSchema`
 - ChatGPT file transfer is implemented as `download_url` metadata; live ChatGPT attachment delivery is unverified
-- Older grocery receipts have no stored AI usage
+- Older grocery receipts have no stored AI usage; details now show “AI usage not recorded”
 - Gemini USD rates are unset, so cost is unavailable
 - Invoice folder empty; Sonos receipt CS2110252403 not independently verified
 - Clipboard paste UI path was not separately instrumented
