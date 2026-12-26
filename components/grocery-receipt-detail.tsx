@@ -102,12 +102,10 @@ export default function GroceryReceiptDetail({
               <span>Processing</span>
               <span>{recon.processingStatus}</span>
             </div>
-            {receipt.lastAiUsage && (
-              <div className="flex justify-between gap-3">
-                <span>AI usage</span>
-                <span className="text-right">{formatAiUsageLine(receipt.lastAiUsage)}</span>
-              </div>
-            )}
+            <div className="flex justify-between gap-3">
+              <span>AI usage</span>
+              <span className="text-right">{formatAiUsageLine(receipt.lastAiUsage)}</span>
+            </div>
             {(receipt.discountOriginal ?? 0) > 0 && (
               <div className="flex justify-between">
                 <span>Discount</span>

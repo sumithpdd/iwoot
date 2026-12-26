@@ -96,7 +96,9 @@ If those tools are missing, refresh again, then reconnect.
 
 ChatGPT can pass a file object (`download_url`, `file_id`, optional `mime_type` and `file_name`) to `attach_product_image` and `upload_product_image`. The server fetches `download_url` and stores a durable copy.
 
-This ChatGPT session was **not** live-tested in Phase 2. If a ChatGPT attachment does not reach the tool:
+Production `tools/list` on `https://iwoot.vercel.app/api/mcp` returned server `0.5.0` and the tool names above. This ChatGPT conversation UI was **not** live-tested in Phase 2. After you refresh, use the discovery steps in this document.
+
+If a ChatGPT attachment does not reach the tool:
 
 1. Use a direct HTTPS image file URL with `add_product_image_from_url`.
 2. Or use `prepare_image_upload`, PUT the bytes from a client that can upload, then `finalize_media_upload`.

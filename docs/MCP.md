@@ -136,6 +136,8 @@ Also accepted: Firebase ID token as Bearer (full read+write for that user), or `
 | `attach_product_image` / `prepare_image_upload` | Spec-named image aliases |
 | `audit_inventory_catalogue` / `migration_dry_run` | Read-only quality / migration reports |
 
+Phase 2 production protocol results: `docs/PRODUCTION_VALIDATION_REPORT.md`. ChatGPT refresh: `docs/CHATGPT_MCP_SETUP.md`.
+
 **Photos / documents via ChatGPT / Claude**
 
 | What | Name |

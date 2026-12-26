@@ -11,8 +11,9 @@ ChatGPT file transfer, as documented by OpenAI and checked against this server�
 - ChatGPT can inject `{ download_url, file_id, mime_type?, file_name? }` when the tool lists `file` in `_meta["openai/fileParams"]`.
 - `attach_product_image` and `upload_product_image` declare that file parameter. The schema requires `download_url` and `file_id`.
 - Base64 remains available for clients that can send it. It is not the ChatGPT attachment path.
-- Signed PUT (`prepare_image_upload` → HTTP PUT → `finalize_media_upload`) works for a client that can issue the PUT. ChatGPT chat itself was not live-tested in Phase 2; refresh the custom app after deploy and confirm in a new conversation.
+- Signed PUT (`prepare_image_upload` → HTTP PUT → `finalize_media_upload`) was protocol-tested: 15-minute TTL, content-type bound, expired sessions rejected. ChatGPT chat itself was not live-tested in Phase 2; refresh the custom app after deploy and confirm in a new conversation.
 - Temporary OpenAI download URLs are fetched server-side and are not stored as the permanent image address.
+- Production protocol matrix: `docs/PRODUCTION_VALIDATION_REPORT.md`.
 
 ## Upload workflow
 

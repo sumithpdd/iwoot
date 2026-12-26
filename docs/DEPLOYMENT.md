@@ -139,6 +139,8 @@ Every push to your main branch will trigger a new deployment automatically.
 
 Production data migrations and catalogue corrections are not applied by deploy. See `docs/PRODUCTION_VALIDATION_REPORT.md`.
 
+Phase 2 production alias: https://iwoot.vercel.app. Refresh ChatGPT after each production deploy that changes MCP tools.
+
 ## Custom Domain (Optional)
 
 1. Go to your project in Vercel Dashboard
