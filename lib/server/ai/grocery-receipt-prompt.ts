@@ -12,6 +12,10 @@ Return ONLY JSON with this shape:
   "kind": "grocery" | "household",
   "totalOriginal": number,
   "vatOriginal": number | null,
+  "discountOriginal": number | null,
+  "depositOriginal": number | null,
+  "paymentMethod": string | null,
+  "receiptTime": string | null,
   "notes": string,
   "answer": "2-4 sentence summary of shop, date, item count, original total, and any discounts",
   "items": [
@@ -39,6 +43,8 @@ Rules:
 - Do not invent items, quantities, pack sizes, dates, or prices that are not printed.
 - If quantity or pack size is unreadable, set that field to null.
 - If the receipt date is unreadable, set receiptDate to null. Never use today's date as a fallback.
-- Mandler means almonds. Cashewnødder means cashew nuts.
+- Mandler means almonds. Cashewnødder means cashew nuts. Valnødder means walnuts, not almonds.
+- Pant / bottle deposit is depositOriginal, not a grocery product line.
+- VAT / MOMS is included in the printed total. Store vatOriginal; do not add it again.
 - If a value is unreadable, omit the item or use the printed total and say so in notes.`
 }

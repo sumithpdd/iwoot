@@ -74,12 +74,20 @@ export async function loadReceiptImageBytes(params: {
   mimeType?: string
   imageUrl?: string
   base64?: string
+  file?: { download_url?: string; mime_type?: string }
+  preview?: boolean
 }): Promise<{ buffer: Buffer; mimeType: string }> {
   const finish = async (buffer: Buffer, mimeType: string) => {
     if (buffer.length > MAX_IMAGE_BYTES) {
       throw new Error("Receipt image must be less than 5MB")
     }
     assertImageOrPdfMagic(buffer, false)
+    if (params.preview === false) {
+      return {
+        buffer,
+        mimeType: mimeType.startsWith("image/") ? mimeType : "image/jpeg",
+      }
+    }
     return previewBytesForModel(buffer, mimeType)
   }
   if (params.buffer) {
@@ -90,8 +98,9 @@ export async function loadReceiptImageBytes(params: {
     const buffer = Buffer.from(raw, "base64")
     return finish(buffer, params.mimeType || "image/jpeg")
   }
-  if (params.imageUrl) {
-    const url = assertSafeRemoteUrl(params.imageUrl)
+  const remoteUrl = params.imageUrl || params.file?.download_url
+  if (remoteUrl) {
+    const url = assertSafeRemoteUrl(remoteUrl)
     const res = await withRetry(async () => {
       const response = await fetch(url)
       if (!response.ok) throw new Error("Could not download receipt image")
@@ -192,6 +201,10 @@ export async function parseGroceryReceiptImage(
     originalCurrency: String(parsed.originalCurrency || "DKK"),
     totalOriginal: optionalNumber(parsed.totalOriginal),
     vatOriginal: optionalNumber(parsed.vatOriginal),
+    discountOriginal: optionalNumber(parsed.discountOriginal),
+    depositOriginal: optionalNumber(parsed.depositOriginal),
+    paymentMethod: String(parsed.paymentMethod || "").trim() || undefined,
+    receiptTime: String(parsed.receiptTime || "").trim() || undefined,
     notes: String(parsed.notes || "").trim() || undefined,
     totalAmount: 0,
     ocrConfidence: optionalNumber(parsed.ocrConfidence),

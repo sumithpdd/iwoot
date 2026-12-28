@@ -88,8 +88,13 @@ A receipt is not fully processed merely because its image was stored.
 | `get_grocery_spending` / `grocery_spend_summary` | Spend |
 | `audit_grocery_receipts` | Unprocessed / unreconciled |
 | `upsert_grocery_purchase` | Alias of upsert |
+| `list_grocery_transactions` / `get_grocery_transaction` | Grocery receipts with line thumbnails |
+| `import_grocery_receipt` | Idempotent by shop + receipt number |
+| `upload_receipt_attachment` | Marks uploaded only after Storage succeeds |
+| `search_grocery_products` / `upsert_grocery_product` | Catalogue separate from transactions |
+| `add_product_image_reference` / `set_product_thumbnail` | `exact` vs `representative` image matches |
 
-Search `almonds` or `Mandler`. Search `nuts` returns almonds and cashews. Historical purchases are not pantry stock.
+Search `almonds` or `Mandler`. Search `walnuts` or `valnødder`. Search `nuts` returns almonds, cashews, and walnuts. Historical purchases are not pantry stock.
 
 ## Unified search
 

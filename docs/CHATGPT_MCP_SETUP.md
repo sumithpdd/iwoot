@@ -79,14 +79,23 @@ Confirm these after refresh:
 - `attach_product_image`
 - `upload_receipt`
 - `process_receipt`
+- `list_grocery_transactions`
+- `get_grocery_transaction`
+- `import_grocery_receipt`
+- `upload_receipt_attachment`
+- `search_grocery_products`
+- `upsert_grocery_product`
+- `add_product_image_reference`
+- `set_product_thumbnail`
+- `get_grocery_purchase_history`
 
-The full catalogue is in `docs/IWOOT_MCP_CAPABILITIES.md` and `docs/MCP.md`. Server version advertised at initialize: `0.5.0`.
+The full catalogue is in `docs/IWOOT_MCP_CAPABILITIES.md` and `docs/MCP.md`. Server version advertised at initialize: `0.6.0`.
 
 ## Tool discovery verification
 
 After refresh, in a new chat with the IWOOT app selected:
 
-1. Ask which IWOOT tools are available. The list should include `search_iwoot` and `search_grocery_purchases`.
+1. Ask which IWOOT tools are available. The list should include `search_iwoot`, `search_grocery_purchases`, and `list_grocery_transactions`.
 2. Ask: `Did I buy almonds on my last grocery trip?` The result should cite receipt `2105-51-773-5` and `Salling almonds 200 g`.
 3. Ask for a read-only catalogue audit. The tool should return findings and must not write records.
 
@@ -96,7 +105,7 @@ If those tools are missing, refresh again, then reconnect.
 
 ChatGPT can pass a file object (`download_url`, `file_id`, optional `mime_type` and `file_name`) to `attach_product_image` and `upload_product_image`. The server fetches `download_url` and stores a durable copy.
 
-Production `tools/list` on `https://iwoot.vercel.app/api/mcp` returned server `0.5.0` and the tool names above. This ChatGPT conversation UI was **not** live-tested in Phase 2. After you refresh, use the discovery steps in this document.
+After deploy, refresh the ChatGPT custom app and start a new conversation. Production `tools/list` should advertise server `0.6.0` and the grocery tools above. ChatGPT itself still needs that refresh before the new names appear in a chat.
 
 If a ChatGPT attachment does not reach the tool:
 

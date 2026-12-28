@@ -128,6 +128,11 @@ Also accepted: Firebase ID token as Bearer (full read+write for that user), or `
 | `grocery_spend_summary` | Weekly and category grocery spend |
 | `ask_grocery_price` | Natural-language grocery price lookup from receipts |
 | `upsert_grocery_receipt` | Save a grocery/household shopping receipt |
+| `list_grocery_transactions` / `get_grocery_transaction` | Grocery transactions with VAT, deposit, discount, and image status |
+| `import_grocery_receipt` | Idempotent grocery import; stores the image only when bytes are received |
+| `upload_receipt_attachment` | Store the original receipt image on an existing grocery transaction |
+| `search_grocery_products` / `upsert_grocery_product` | Reusable grocery catalogue |
+| `add_product_image_reference` / `set_product_thumbnail` | Exact vs representative grocery images, stored separately from transactions |
 | `parse_grocery_receipt` | Read a receipt photo; infer items, English names, prices, FX |
 | `list_store_visits` | Central shop names, visits, and spend |
 | `search_iwoot` | Unified search; grocery questions return grocery hits |

@@ -1,7 +1,7 @@
 import { Product } from "./product"
 import type { GroceryCategory } from "@/lib/utils/grocery-categories"
 
-export const RECEIPT_SCHEMA_VERSION = 2
+export const RECEIPT_SCHEMA_VERSION = 3
 
 export type ReceiptKind = "inventory" | "grocery" | "household"
 
@@ -32,6 +32,16 @@ export interface ReceiptItem {
   brand?: string
   barcode?: string
   aliases?: string[]
+  /** Reusable grocery catalogue document id */
+  groceryProductId?: string
+  thumbnailUrl?: string
+  imageMatchConfidence?: number
+  verificationStatus?: "unverified" | "representative" | "verified"
+  originalPriceMinor?: number
+  discountedPriceMinor?: number
+  lineTotalMinor?: number
+  discountAmountMinor?: number
+  paidHomeMinor?: number
   subcategory?: string
   sourceLine?: number
   extractionConfidence?: number
@@ -71,8 +81,12 @@ export interface Receipt {
   totalAmount: number
   userId: string
   receiptImage?: string // Firebase Storage download URL
+  receiptImageThumbnail?: string
   /** Original invoice (PDF) in Firebase Storage */
   receiptFile?: string
+  /** `uploaded` only after the original bytes are stored */
+  receiptImageStatus?: "missing" | "uploaded"
+  paymentMethod?: string
   notes?: string
   kind?: ReceiptKind
   schemaVersion?: number
@@ -88,6 +102,15 @@ export interface Receipt {
   discountOriginal?: number
   discountHome?: number
   vatOriginal?: number
+  /** Refundable bottle/can deposit (pant). Not a grocery product. */
+  depositOriginal?: number
+  depositHome?: number
+  totalOriginalMinor?: number
+  totalHomeMinor?: number
+  discountOriginalMinor?: number
+  vatOriginalMinor?: number
+  depositOriginalMinor?: number
+  importFingerprint?: string
   processingStatus?:
     | "saved"
     | "extracted"

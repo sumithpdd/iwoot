@@ -66,11 +66,21 @@ import {
   groceryHistoryForUser,
   groceryOverview,
   grocerySpendSummary,
-  prepareReceiptForSave,
   readUserSettings,
   saveUserSettings,
   searchGroceryPurchases,
 } from "@/lib/server/groceries"
+import {
+  addProductImageReference,
+  getGroceryTransaction,
+  importGroceryReceipt,
+  listGroceryTransactions,
+  saveGroceryReceipt,
+  searchGroceryProducts,
+  setProductThumbnail,
+  uploadReceiptAttachment,
+  upsertGroceryProduct,
+} from "@/lib/server/grocery-import"
 import {
   auditGroceryReceipts,
   compareGroceryPrices,
@@ -92,14 +102,7 @@ import {
   updateProductPurchaseDetails,
 } from "@/lib/server/product-history"
 import { migrationDryRun } from "@/lib/server/migration-dry-run"
-import {
-  createReceiptDoc,
-  listReceiptsByUser,
-} from "@/lib/server/repositories/receipts.repository"
-import { validateReceipt } from "@/lib/validators/receipt.validator"
-import type { Receipt } from "@/lib/types/receipt"
 import type { GroceryPeriod } from "@/lib/utils/grocery-history"
-import { isShoppingReceipt } from "@/lib/types/receipt"
 import {
   loadReceiptImageBytes,
   parseGroceryReceiptImage,
@@ -424,27 +427,19 @@ export function createInventoryToolHandlers(uid: string) {
       saveUserSettings(uid, args.homeCurrency),
 
     list_grocery_receipts: async () => {
+      const listed = await listGroceryTransactions(uid)
       const overview = await groceryOverview(uid)
       return {
         homeCurrency: overview.homeCurrency,
-        count: overview.receipts.length,
-        receipts: overview.receipts.map((r) => ({
-          id: r.id,
-          receiptNumber: r.receiptNumber,
-          storeName: r.storeName,
-          receiptDate: r.receiptDate,
-          kind: r.kind,
-          originalCurrency: r.originalCurrency,
-          homeCurrency: r.homeCurrency,
-          fxRate: r.fxRate,
-          fxDate: r.fxDate,
-          totalOriginal: r.totalOriginal,
-          totalHome: r.totalAmount,
-          discountOriginal: r.discountOriginal,
-          itemCount: r.items?.length ?? 0,
-        })),
+        count: listed.count,
+        receipts: listed.receipts,
       }
     },
+
+    list_grocery_transactions: () => listGroceryTransactions(uid),
+
+    get_grocery_transaction: (args: { receiptId: string }) =>
+      getGroceryTransaction(uid, args.receiptId),
 
     get_grocery_price_history: (args: {
       query?: string
@@ -464,6 +459,10 @@ export function createInventoryToolHandlers(uid: string) {
       kind?: "grocery" | "household"
       originalCurrency?: string
       totalOriginal?: number
+      discountOriginal?: number
+      vatOriginal?: number
+      depositOriginal?: number
+      paymentMethod?: string
       notes?: string
       items: Array<{
         name: string
@@ -472,15 +471,21 @@ export function createInventoryToolHandlers(uid: string) {
         quantity?: number
         originalPrice?: number
         discountedPrice: number
+        lineTotal?: number
+        brand?: string
       }>
-    }) => {
-      const draft = {
+    }) =>
+      saveGroceryReceipt(uid, {
         receiptNumber: args.receiptNumber,
         storeName: args.storeName,
         receiptDate: args.receiptDate,
         kind: args.kind ?? "grocery",
         originalCurrency: args.originalCurrency,
         totalOriginal: args.totalOriginal,
+        discountOriginal: args.discountOriginal,
+        vatOriginal: args.vatOriginal,
+        depositOriginal: args.depositOriginal,
+        paymentMethod: args.paymentMethod,
         notes: args.notes,
         userId: uid,
         totalAmount: 0,
@@ -493,31 +498,39 @@ export function createInventoryToolHandlers(uid: string) {
           quantity: item.quantity ?? 1,
           originalPrice: item.originalPrice ?? item.discountedPrice,
           discountedPrice: item.discountedPrice,
+          lineTotal: item.lineTotal,
+          brand: item.brand,
         })),
-      } as Omit<Receipt, "id" | "createdAt" | "updatedAt">
+      }),
 
-      const prepared = await prepareReceiptForSave(uid, draft)
-      const validation = validateReceipt(prepared)
-      if (!validation.valid) {
-        return { ok: false, error: validation.errors.join(", ") }
-      }
-      const existing = (await listReceiptsByUser(uid)).find(
-        (r) =>
-          isShoppingReceipt(r) &&
-          r.receiptNumber === prepared.receiptNumber &&
-          r.storeName === prepared.storeName
-      )
-      if (existing?.id) {
-        return { ok: true, receiptId: existing.id, created: false }
-      }
-      const receiptId = await createReceiptDoc(prepared)
-      return { ok: true, receiptId, created: true }
-    },
+    import_grocery_receipt: (
+      args: Parameters<typeof importGroceryReceipt>[1]
+    ) => importGroceryReceipt(uid, args),
+
+    upload_receipt_attachment: (
+      args: Parameters<typeof uploadReceiptAttachment>[1]
+    ) => uploadReceiptAttachment(uid, args),
+
+    search_grocery_products: (args: { query?: string }) =>
+      searchGroceryProducts(uid, args.query),
+
+    upsert_grocery_product: (
+      args: Parameters<typeof upsertGroceryProduct>[1]
+    ) => upsertGroceryProduct(uid, args),
+
+    add_product_image_reference: (
+      args: Parameters<typeof addProductImageReference>[1]
+    ) => addProductImageReference(uid, args),
+
+    set_product_thumbnail: (
+      args: Parameters<typeof setProductThumbnail>[1]
+    ) => setProductThumbnail(uid, args),
 
     parse_grocery_receipt: async (args: {
       imageUrl?: string
       base64?: string
       mimeType?: string
+      file?: { download_url: string; mime_type?: string }
     }) => {
       const image = await loadReceiptImageBytes(args)
       return parseGroceryReceiptImage(uid, image)
@@ -570,8 +583,9 @@ export function createInventoryToolHandlers(uid: string) {
       imageUrl?: string
       base64?: string
       mimeType?: string
+      file?: { download_url: string; mime_type?: string; file_name?: string }
     }) => {
-      if (!args.imageUrl && !args.base64) {
+      if (!args.imageUrl && !args.base64 && !args.file?.download_url) {
         return { ok: false as const, error: "Receipt image is required" }
       }
       const image = await loadReceiptImageBytes(args)

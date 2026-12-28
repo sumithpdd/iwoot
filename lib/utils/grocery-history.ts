@@ -37,6 +37,9 @@ export interface GroceryPricePoint {
   /** Line shelf total in home currency */
   originalHome: number
   fxRate: number
+  thumbnailUrl?: string
+  groceryProductId?: string
+  brand?: string
 }
 
 export interface GrocerySpendBucket {
@@ -144,6 +147,9 @@ export function toPricePoint(receipt: Receipt, item: ReceiptItem): GroceryPriceP
     paidHome,
     originalHome,
     fxRate,
+    thumbnailUrl: item.thumbnailUrl,
+    groceryProductId: item.groceryProductId,
+    brand: item.brand,
   }
 }
 

@@ -78,5 +78,38 @@ describe("prepareReceiptForSave", () => {
     expect(prepared.items[0]?.productId).toMatch(/^g:/)
     expect(prepared.items[0]?.nameEn).toBe("Free-range eggs 8 M/L")
     expect(prepared.storeId).toBe("s1")
+    expect(prepared.totalOriginalMinor).toBe(3000)
+    expect(prepared.items[0]?.lineTotalMinor).toBe(3000)
+  })
+
+  it("keeps pant as a deposit rather than a grocery line total", async () => {
+    const prepared = await prepareReceiptForSave("u1", {
+      receiptNumber: "2105-83-770-2",
+      storeName: "Føtex Valby",
+      receiptDate: "2026-12-28",
+      userId: "u1",
+      kind: "grocery",
+      originalCurrency: "DKK",
+      totalOriginal: 19.5,
+      depositOriginal: 1.5,
+      vatOriginal: 3.9,
+      totalAmount: 0,
+      items: [
+        {
+          id: "1",
+          productId: "",
+          name: "BLOMKÅL, LØS",
+          category: "vegetables",
+          quantity: 1,
+          originalPrice: 18,
+          discountedPrice: 18,
+        },
+      ],
+    })
+    expect(prepared.items).toHaveLength(1)
+    expect(prepared.depositOriginalMinor).toBe(150)
+    expect(prepared.vatOriginalMinor).toBe(390)
+    expect(prepared.reconciliation?.differenceOriginal).toBe(0)
+    expect(prepared.receiptImageStatus).toBe("missing")
   })
 })

@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-28 — Grocery catalogue, receipt import, MCP 0.6.0
+
+- Reusable `groceryProducts` catalogue with localised names, brand, barcode, pack size, thumbnails, and image references stored separately from grocery transactions.
+- Shopping receipts keep decimal amounts and integer minor units, plus VAT, discount, refundable deposit, and payment method.
+- Duplicate grocery imports are detected by shop and receipt number. The original receipt image is marked uploaded only after Storage succeeds.
+- Cross-language grocery search includes walnuts/valnødder. Grocery history, receipt details, and search hits can show product thumbnails.
+- MCP server `0.6.0` exposes `list_grocery_transactions`, `get_grocery_transaction`, `import_grocery_receipt`, `upload_receipt_attachment`, `search_grocery_products`, `upsert_grocery_product`, `add_product_image_reference`, and `set_product_thumbnail`. Refresh the ChatGPT custom app after deploy.
+
 ## 2026-12-26 — Phase 2 deployment, image pipeline, MCP validation
 
 - Thumbnail generation, HEIC-to-JPEG preview with original retained, and large-image optimisation via Sharp.

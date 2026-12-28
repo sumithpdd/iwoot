@@ -159,7 +159,18 @@ const SYNONYM_GROUPS: string[][] = [
   ["bread"],
   ["almonds", "almond", "mandler", "mandel"],
   ["cashew", "cashews", "cashew nuts", "cashewnødder", "cashewnodder"],
+  ["walnuts", "walnut", "valnødder", "valnodder"],
   ["nuts", "nut", "nødder", "nodder"],
+  ["cauliflower", "blomkål", "blomkal"],
+  ["raspberries", "raspberry", "hindbær", "hindbaer"],
+  ["lime", "limes"],
+  ["mango"],
+  ["clementines", "clementine", "clementiner"],
+  ["juice", "frisk presset", "freshly pressed"],
+  ["salt", "groft salt", "coarse salt"],
+  ["nappies", "nappy", "diapers", "bleer", "libero"],
+  ["toilet brush", "toiletbørste", "toiletborste"],
+  ["pasta", "glutenfri pasta", "gluten-free pasta"],
   ["butter", "smør", "smor"],
   ["eggs", "egg", "æg", "aeg"],
   ["potatoes", "potato", "kartofler", "kartoffel"],
@@ -270,15 +281,17 @@ export function grocerySearchNeedles(query: string): string[] {
   const needles = new Set<string>(tokens.length ? tokens : [q])
   needles.add(q)
 
+  const needleTokens = new Set(
+    [...needles].flatMap((needle) => needle.split(/\s+/).filter(Boolean))
+  )
   for (const group of SYNONYM_GROUPS) {
-    const hit = [...needles].some((needle) =>
-      group.some(
-        (alias) =>
-          needle === alias ||
-          needle.includes(alias) ||
-          alias.includes(needle)
-      )
-    )
+    const hit = group.some((alias) => {
+      if (needles.has(alias) || needleTokens.has(alias)) return true
+      if (alias.includes(" ")) {
+        return [...needles].some((needle) => needle.includes(alias))
+      }
+      return false
+    })
     if (hit) {
       for (const alias of group) needles.add(alias)
     }
@@ -293,6 +306,9 @@ export function grocerySearchNeedles(query: string): string[] {
     needles.add("cashew")
     needles.add("cashewnødder")
     needles.add("cashewnodder")
+    needles.add("walnuts")
+    needles.add("valnødder")
+    needles.add("valnodder")
   }
 
   return [...needles]

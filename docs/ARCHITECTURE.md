@@ -40,7 +40,7 @@ lib/server/ai/*         ← shared chat/MCP tool handlers
 
 ## Data: inventory vs sell-compare reference
 
-**Source of truth for what the user owns** is Firestore (`products`, `receipts`, `stores`, `brands`), scoped by `userId`.
+**Source of truth for what the user owns** is Firestore (`products`, `receipts`, `stores`, `brands`, `groceryProducts`), scoped by `userId`. Grocery catalogue images live on `groceryProducts` and are reused across transactions. Original till photos stay on the receipt under `users/{uid}/receipts/{receiptId}/`.
 
 **Sell-compare venue prices** live in Firestore `sellComparePages` (shared reference, not per-user). Types in `lib/types/sell-compare.ts`. Do not store venue GBP/URLs in `lib/data/`. Optional product-spec panels may use `lib/data/*-product-reference.ts`. Suggested store names may remain in `lib/data/`.
 
@@ -106,7 +106,7 @@ Do not copy `isValidUrl` into each validator.
 | --- | --- | --- |
 | Products | `ProductService` | `/api/products` |
 | Receipts | `ReceiptService` | `/api/receipts` |
-| Groceries | `GroceryService` | `/api/groceries`, `/api/groceries/history`, `/api/ai/grocery-price`, `/api/ai/grocery-receipt` |
+| Groceries | `GroceryService` | `/api/groceries`, `/api/groceries/history`, `/api/groceries/products`, `/api/groceries/import`, `/api/ai/grocery-price`, `/api/ai/grocery-receipt` |
 | Settings | `SettingsService` | `/api/settings` |
 | Stores / brands | `StoreService` / `BrandService` | `/api/stores`, `/api/brands` |
 | Want baskets | `WantBasketService` | `/api/want-baskets` |

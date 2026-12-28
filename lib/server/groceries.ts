@@ -18,6 +18,8 @@ import {
 } from "@/lib/types/receipt"
 import type { UserSettings } from "@/lib/types/user-settings"
 import { convertAmount, normalizeCurrencyCode, roundMoney } from "@/lib/utils/currency"
+import { toMinorUnits } from "@/lib/utils/money-minor"
+import { groceryProductKey, groceryReceiptFingerprint } from "@/lib/utils/grocery-product-key"
 import { parseEuropeanDecimal } from "@/lib/utils/european-decimal"
 import {
   grocerySearchNeedles,
@@ -36,15 +38,7 @@ import {
   type GroceryPeriod,
 } from "@/lib/utils/grocery-history"
 
-function groceryProductKey(name: string): string {
-  const slug = name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9æøå]+/gi, "-")
-    .replace(/^-|-$/g, "")
-    .slice(0, 48)
-  return `g:${slug || "item"}`
-}
+export { groceryProductKey }
 
 export async function readUserSettings(uid: string): Promise<UserSettings> {
   return getUserSettings(uid)
@@ -139,6 +133,7 @@ export async function prepareReceiptForSave(
     const discountAmount = roundMoney(
       Math.max(0, (originalPrice - discountedPrice) * quantity)
     )
+    const paidHome = convertAmount(lineTotal, fxRate)
     const nameEn = translateGroceryItemName(name, item.nameEn)
     const aliases = [
       ...new Set(
@@ -164,16 +159,21 @@ export async function prepareReceiptForSave(
       discountAmount,
       originalCurrency,
       homeCurrency,
-      paidHome: convertAmount(lineTotal, fxRate),
+      paidHome,
       originalHome: convertAmount(originalPrice * quantity, fxRate),
       discountHome: convertAmount(discountAmount, fxRate),
+      originalPriceMinor: toMinorUnits(originalPrice),
+      discountedPriceMinor: toMinorUnits(discountedPrice),
+      lineTotalMinor: toMinorUnits(lineTotal),
+      discountAmountMinor: toMinorUnits(discountAmount),
+      paidHomeMinor: toMinorUnits(paidHome),
       sourceLine: item.sourceLine ?? index + 1,
       reconciliationStatus: item.reconciliationStatus || "created",
     }
   })
 
   const linePaidOriginal = roundMoney(
-    items.reduce((sum, item) => sum + item.discountedPrice * item.quantity, 0)
+    items.reduce((sum, item) => sum + (item.lineTotal ?? item.discountedPrice * item.quantity), 0)
   )
   const lineListOriginal = roundMoney(
     items.reduce(
@@ -181,12 +181,16 @@ export async function prepareReceiptForSave(
       0
     )
   )
+  const depositOriginal =
+    parseEuropeanDecimal(receipt.depositOriginal) ?? receipt.depositOriginal ?? 0
   const totalOriginal =
     parseEuropeanDecimal(receipt.totalOriginal) ??
     receipt.totalOriginal ??
-    linePaidOriginal
+    roundMoney(linePaidOriginal + depositOriginal)
   const discountOriginal =
     receipt.discountOriginal ?? roundMoney(Math.max(0, lineListOriginal - linePaidOriginal))
+  const vatOriginal =
+    parseEuropeanDecimal(receipt.vatOriginal) ?? receipt.vatOriginal
 
   const receiptDate = (receipt.receiptDate || "").trim()
   const receiptDateUnknown =
@@ -209,7 +213,26 @@ export async function prepareReceiptForSave(
     subtotalOriginal: receipt.subtotalOriginal ?? lineListOriginal,
     discountOriginal,
     discountHome: convertAmount(discountOriginal, fxRate),
+    vatOriginal,
+    depositOriginal: depositOriginal || undefined,
+    depositHome: depositOriginal ? convertAmount(depositOriginal, fxRate) : undefined,
+    totalOriginalMinor: toMinorUnits(totalOriginal),
+    totalHomeMinor: toMinorUnits(convertAmount(totalOriginal, fxRate)),
+    discountOriginalMinor: toMinorUnits(discountOriginal),
+    vatOriginalMinor:
+      typeof vatOriginal === "number" ? toMinorUnits(vatOriginal) : undefined,
+    depositOriginalMinor: depositOriginal ? toMinorUnits(depositOriginal) : undefined,
     totalAmount: convertAmount(totalOriginal, fxRate),
+    paymentMethod: receipt.paymentMethod?.trim() || undefined,
+    receiptImageStatus: receipt.receiptImage
+      ? ("uploaded" as const)
+      : ("missing" as const),
+    importFingerprint: groceryReceiptFingerprint({
+      storeName: receipt.storeName,
+      receiptNumber: receipt.receiptNumber,
+      receiptDate,
+      totalOriginalMinor: toMinorUnits(totalOriginal),
+    }),
     purchaseDate: receipt.purchaseDate || (receiptDateUnknown ? undefined : receiptDate),
     documentDate: receipt.documentDate || (receiptDateUnknown ? undefined : receiptDate),
   }

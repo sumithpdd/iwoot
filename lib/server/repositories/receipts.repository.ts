@@ -1,7 +1,8 @@
 import admin from "firebase-admin"
 import { getAdminFirestore } from "@/lib/server/firebase-admin"
-import { Receipt } from "@/lib/types/receipt"
+import { Receipt, isShoppingReceipt } from "@/lib/types/receipt"
 import { stripUndefinedDeep } from "@/lib/utils/firestore-sanitize"
+import { groceryReceiptFingerprint } from "@/lib/utils/grocery-product-key"
 
 const COLLECTION = "receipts"
 
@@ -86,6 +87,42 @@ export async function updateReceiptDoc(
 export async function deleteReceiptDoc(receiptId: string): Promise<void> {
   const db = getAdminFirestore()
   await db.collection(COLLECTION).doc(receiptId).delete()
+}
+
+export async function findShoppingReceiptDuplicate(
+  userId: string,
+  input: {
+    storeName: string
+    receiptNumber?: string
+    receiptDate?: string
+    totalOriginalMinor?: number
+    importFingerprint?: string
+  }
+): Promise<Receipt | null> {
+  const receipts = await listReceiptsByUser(userId)
+  const fingerprint =
+    input.importFingerprint ||
+    groceryReceiptFingerprint({
+      storeName: input.storeName,
+      receiptNumber: input.receiptNumber,
+      receiptDate: input.receiptDate,
+      totalOriginalMinor: input.totalOriginalMinor,
+    })
+  const store = input.storeName.trim().toLowerCase()
+  const number = (input.receiptNumber || "").trim()
+  return (
+    receipts.find((receipt) => {
+      if (!isShoppingReceipt(receipt)) return false
+      if (receipt.importFingerprint && receipt.importFingerprint === fingerprint) {
+        return true
+      }
+      return (
+        receipt.storeName.trim().toLowerCase() === store &&
+        Boolean(number) &&
+        receipt.receiptNumber.trim() === number
+      )
+    }) ?? null
+  )
 }
 
 export async function listReceiptsByProductForUser(

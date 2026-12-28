@@ -2,6 +2,8 @@ import "server-only"
 import { catalogueAudit } from "@/lib/server/catalogue-audit"
 import { listProductsByUser } from "@/lib/server/repositories/products.repository"
 import { listReceiptsByUser } from "@/lib/server/repositories/receipts.repository"
+import { listGroceryProductsByUser } from "@/lib/server/repositories/grocery-products.repository"
+import { isShoppingReceipt } from "@/lib/types/receipt"
 import { isExternalImageUrl } from "@/lib/utils/product-thumbnail"
 import { normalizeProductImages } from "@/lib/utils/product-images"
 import { groceryPriceHistory } from "@/lib/utils/grocery-history"
@@ -11,10 +13,11 @@ import { groceryPriceHistory } from "@/lib/utils/grocery-history"
  * Never writes. Production apply requires explicit user approval.
  */
 export async function migrationDryRun(uid: string) {
-  const [audit, products, receipts] = await Promise.all([
+  const [audit, products, receipts, groceryProducts] = await Promise.all([
     catalogueAudit(uid, { dryRun: true }),
     listProductsByUser(uid),
     listReceiptsByUser(uid),
+    listGroceryProductsByUser(uid),
   ])
 
   const externalImages = products.flatMap((p) =>
@@ -32,6 +35,27 @@ export async function migrationDryRun(uid: string) {
     query: "almonds",
     period: "all",
   })
+  const walnutHits = groceryPriceHistory(receipts, {
+    query: "walnuts",
+    period: "all",
+  })
+  const shopping = receipts.filter(isShoppingReceipt)
+  const uncataloguedGroceryLines = shopping.flatMap((receipt) =>
+    (receipt.items || [])
+      .filter((item) => !item.groceryProductId)
+      .map((item) => ({
+        receiptId: receipt.id,
+        name: item.name,
+        productId: item.productId,
+      }))
+  )
+  const receiptsMissingImage = shopping
+    .filter((receipt) => !receipt.receiptImage)
+    .map((receipt) => ({
+      receiptId: receipt.id,
+      receiptNumber: receipt.receiptNumber,
+      receiptImageStatus: receipt.receiptImageStatus || "missing",
+    }))
 
   const sonos = products.filter((p) => /sonos/i.test(`${p.brand} ${p.name}`))
   const missingSonosHints = ["Sub 4", "Era 300"].filter(
@@ -46,6 +70,10 @@ export async function migrationDryRun(uid: string) {
     receiptCount: receipts.length,
     externalImages,
     almondSearchHits: groceryHits.points.length,
+    walnutSearchHits: walnutHits.points.length,
+    groceryProductCount: groceryProducts.length,
+    uncataloguedGroceryLines,
+    receiptsMissingImage,
     sonosRecords: sonos.map((p) => ({
       id: p.id,
       type: p.type,

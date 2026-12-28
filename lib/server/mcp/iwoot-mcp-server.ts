@@ -52,7 +52,7 @@ export function createIwootMcpServer(
   const h = createInventoryToolHandlers(uid)
   const server = new McpServer({
     name: "iwoot",
-    version: "0.5.0",
+    version: "0.6.0",
   })
 
   const OWNERSHIP_ENUM = [
@@ -263,6 +263,34 @@ export function createIwootMcpServer(
   )
 
   server.registerTool(
+    "list_grocery_transactions",
+    {
+      description:
+        "List grocery transactions with totals, VAT, deposit, discount, payment method, and receipt image status.",
+    },
+    async () => wrap(() => h.list_grocery_transactions())
+  )
+
+  server.registerTool(
+    "get_grocery_transaction",
+    {
+      description: "Get one grocery transaction with line items, thumbnails, and reconciliation.",
+      inputSchema: { receiptId: z.string() },
+    },
+    async (args) => wrap(() => h.get_grocery_transaction(args))
+  )
+
+  server.registerTool(
+    "search_grocery_products",
+    {
+      description:
+        "Search the reusable grocery catalogue by English or local names, e.g. walnuts/valnødder or almonds/mandler.",
+      inputSchema: { query: z.string().optional() },
+    },
+    async (args) => wrap(() => h.search_grocery_products(args))
+  )
+
+  server.registerTool(
     "get_grocery_price_history",
     {
       description:
@@ -380,7 +408,7 @@ export function createIwootMcpServer(
     "search_grocery_purchases",
     {
       description:
-        "Search grocery purchases by English or original till names (almonds/Mandler, cashew/Cashewnødder, nuts). Historical purchases, not current pantry stock.",
+        "Search grocery purchases by English or original till names (almonds/Mandler, walnuts/valnødder, cashew/Cashewnødder, nuts). Historical purchases, not current pantry stock.",
       inputSchema: {
         query: z.string().optional(),
         category: z.string().optional(),
@@ -520,7 +548,9 @@ export function createIwootMcpServer(
         imageUrl: z.string().url().optional(),
         base64: z.string().optional(),
         mimeType: z.string().optional(),
+        file: OPENAI_FILE_SCHEMA.optional(),
       },
+      _meta: { "openai/fileParams": ["file"] },
     },
     async (args) => wrap(() => h.parse_grocery_receipt(args))
   )
@@ -560,7 +590,9 @@ export function createIwootMcpServer(
         imageUrl: z.string().optional(),
         base64: z.string().optional(),
         mimeType: z.string().optional(),
+        file: OPENAI_FILE_SCHEMA.optional(),
       },
+      _meta: { "openai/fileParams": ["file"] },
     },
     async (args) => wrap(() => h.upload_receipt(args))
   )
@@ -590,6 +622,10 @@ export function createIwootMcpServer(
         kind: z.enum(["grocery", "household"]).optional(),
         originalCurrency: z.string().optional(),
         totalOriginal: z.number().optional(),
+        discountOriginal: z.number().optional(),
+        vatOriginal: z.number().optional(),
+        depositOriginal: z.number().optional(),
+        paymentMethod: z.string().optional(),
         notes: z.string().optional(),
         items: z.array(
           z.object({
@@ -599,11 +635,132 @@ export function createIwootMcpServer(
             quantity: z.number().optional(),
             originalPrice: z.number().optional(),
             discountedPrice: z.number(),
+            lineTotal: z.number().optional(),
+            brand: z.string().optional(),
           })
         ),
       },
     },
     async (args) => wrap(() => h.upsert_grocery_receipt(args))
+  )
+
+  server.registerTool(
+    "import_grocery_receipt",
+    {
+      description:
+        "Import a grocery receipt idempotently. Same shop and receipt number returns the existing transaction. Pass items or a receipt image. The original attachment is stored only when image bytes are received.",
+      inputSchema: {
+        receiptNumber: z.string().optional(),
+        storeName: z.string().optional(),
+        receiptDate: z.string().optional(),
+        receiptTime: z.string().optional(),
+        kind: z.enum(["grocery", "household"]).optional(),
+        originalCurrency: z.string().optional(),
+        totalOriginal: z.number().optional(),
+        discountOriginal: z.number().optional(),
+        vatOriginal: z.number().optional(),
+        depositOriginal: z.number().optional(),
+        paymentMethod: z.string().optional(),
+        notes: z.string().optional(),
+        items: z
+          .array(
+            z.object({
+              name: z.string(),
+              nameEn: z.string().optional(),
+              category: z.string().optional(),
+              quantity: z.number().optional(),
+              originalPrice: z.number().optional(),
+              discountedPrice: z.number(),
+              lineTotal: z.number().optional(),
+              brand: z.string().optional(),
+              barcode: z.string().optional(),
+              packSize: z.number().optional(),
+              unit: z.string().optional(),
+            })
+          )
+          .optional(),
+        imageUrl: z.string().optional(),
+        base64: z.string().optional(),
+        mimeType: z.string().optional(),
+        file: OPENAI_FILE_SCHEMA.optional(),
+        identify: z.boolean().optional(),
+      },
+      _meta: { "openai/fileParams": ["file"] },
+    },
+    async (args) => wrap(() => h.import_grocery_receipt(args))
+  )
+
+  server.registerTool(
+    "upload_receipt_attachment",
+    {
+      description:
+        "Store the original receipt image and link it to an existing grocery transaction. Does not mark the attachment uploaded until the bytes are stored.",
+      inputSchema: {
+        receiptId: z.string(),
+        imageUrl: z.string().optional(),
+        base64: z.string().optional(),
+        mimeType: z.string().optional(),
+        file: OPENAI_FILE_SCHEMA.optional(),
+      },
+      _meta: { "openai/fileParams": ["file"] },
+    },
+    async (args) => wrap(() => h.upload_receipt_attachment(args))
+  )
+
+  server.registerTool(
+    "upsert_grocery_product",
+    {
+      description:
+        "Create or update a reusable grocery catalogue product. Images are stored separately from transactions.",
+      inputSchema: {
+        name: z.string(),
+        key: z.string().optional(),
+        nameEn: z.string().optional(),
+        brand: z.string().optional(),
+        barcode: z.string().optional(),
+        packSize: z.number().optional(),
+        unit: z.string().optional(),
+        category: z.string().optional(),
+        aliases: z.array(z.string()).optional(),
+      },
+    },
+    async (args) => wrap(() => h.upsert_grocery_product(args))
+  )
+
+  server.registerTool(
+    "add_product_image_reference",
+    {
+      description:
+        "Attach a grocery product image. Set matchType to exact for a confirmed manufacturer/retailer pack, or representative when packaging is unconfirmed.",
+      inputSchema: {
+        productId: z.string(),
+        imageUrl: z.string().optional(),
+        base64: z.string().optional(),
+        mimeType: z.string().optional(),
+        file: OPENAI_FILE_SCHEMA.optional(),
+        source: z.string().optional(),
+        sourceUrl: z.string().optional(),
+        matchType: z.enum(["exact", "representative"]).optional(),
+        confidence: z.number().optional(),
+        verificationStatus: z.enum(["unverified", "representative", "verified"]).optional(),
+        setPrimary: z.boolean().optional(),
+      },
+      _meta: { "openai/fileParams": ["file"] },
+    },
+    async (args) => wrap(() => h.add_product_image_reference(args))
+  )
+
+  server.registerTool(
+    "set_product_thumbnail",
+    {
+      description: "Set the reusable grocery product thumbnail.",
+      inputSchema: {
+        productId: z.string(),
+        thumbnailUrl: z.string().optional(),
+        imageReferenceId: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.set_product_thumbnail(args))
   )
 
   server.registerTool(

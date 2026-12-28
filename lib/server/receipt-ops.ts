@@ -34,6 +34,12 @@ function publicReceipt(receipt: Receipt) {
     totalHome: receipt.totalAmount,
     discountOriginal: receipt.discountOriginal ?? null,
     vatOriginal: receipt.vatOriginal ?? null,
+    depositOriginal: receipt.depositOriginal ?? null,
+    paymentMethod: receipt.paymentMethod ?? null,
+    receiptImageStatus: receipt.receiptImage
+      ? "uploaded"
+      : receipt.receiptImageStatus || "missing",
+    totalOriginalMinor: receipt.totalOriginalMinor ?? null,
     notes: receipt.notes ?? null,
     receiptImage: receipt.receiptImage ?? null,
     receiptFile: receipt.receiptFile ?? null,

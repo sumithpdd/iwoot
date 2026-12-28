@@ -91,6 +91,14 @@ export function validateReceipt(
     errors.push("Total amount cannot be negative")
   }
 
+  if (receipt.depositOriginal !== undefined && receipt.depositOriginal < 0) {
+    errors.push("Deposit cannot be negative")
+  }
+
+  if (receipt.vatOriginal !== undefined && receipt.vatOriginal < 0) {
+    errors.push("VAT cannot be negative")
+  }
+
   if (!receipt.userId || receipt.userId.trim().length === 0) {
     errors.push("User ID is required")
   }

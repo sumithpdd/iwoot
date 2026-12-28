@@ -1,5 +1,6 @@
 import type { Receipt, ReceiptItem } from "@/lib/types/receipt"
 import { roundMoney } from "@/lib/utils/currency"
+import { fromMinorUnits, toMinorUnits } from "@/lib/utils/money-minor"
 
 export type ReceiptProcessingStatus =
   | "saved"
@@ -30,6 +31,9 @@ export interface ReceiptReconciliation {
 const NON_PRODUCT = new Set(["discount", "excluded"])
 
 export function linePaidOriginal(item: ReceiptItem): number {
+  if (typeof item.lineTotalMinor === "number") {
+    return fromMinorUnits(item.lineTotalMinor)
+  }
   const qty = item.quantityUnknown ? 1 : item.quantity || 1
   return roundMoney((item.lineTotal ?? item.discountedPrice * qty) || 0)
 }
@@ -37,13 +41,23 @@ export function linePaidOriginal(item: ReceiptItem): number {
 export function reconcileReceipt(
   receipt: Pick<
     Receipt,
-    "items" | "totalOriginal" | "totalAmount" | "discountOriginal" | "vatOriginal" | "ocrConfidence" | "processingStatus"
+    | "items"
+    | "totalOriginal"
+    | "totalAmount"
+    | "discountOriginal"
+    | "vatOriginal"
+    | "depositOriginal"
+    | "depositOriginalMinor"
+    | "totalOriginalMinor"
+    | "ocrConfidence"
+    | "processingStatus"
   >
 ): ReceiptReconciliation {
   const items = receipt.items || []
-  const extractedItemCount = items.filter(
-    (item) => (item.reconciliationStatus || "extracted") !== "excluded"
-  ).length
+  const extractedItemCount = items.filter((item) => {
+    const status = item.reconciliationStatus || "extracted"
+    return status !== "excluded" && status !== "discount"
+  }).length
   const linkedOrCreatedCount = items.filter((item) =>
     ["linked", "created"].includes(item.reconciliationStatus || "")
   ).length
@@ -54,17 +68,24 @@ export function reconcileReceipt(
   const productLines = items.filter(
     (item) => !NON_PRODUCT.has(item.reconciliationStatus || "")
   )
-  const lineTotalOriginal = roundMoney(
-    productLines.reduce((sum, item) => sum + linePaidOriginal(item), 0)
-  )
+  const depositMinor =
+    typeof receipt.depositOriginalMinor === "number"
+      ? receipt.depositOriginalMinor
+      : toMinorUnits(receipt.depositOriginal ?? 0)
+  const lineMinor =
+    productLines.reduce((sum, item) => sum + toMinorUnits(linePaidOriginal(item)), 0) +
+    depositMinor
+  const lineTotalOriginal = fromMinorUnits(lineMinor)
   const printed =
-    typeof receipt.totalOriginal === "number"
-      ? receipt.totalOriginal
-      : typeof receipt.totalAmount === "number"
-        ? receipt.totalAmount
-        : null
+    typeof receipt.totalOriginalMinor === "number"
+      ? fromMinorUnits(receipt.totalOriginalMinor)
+      : typeof receipt.totalOriginal === "number"
+        ? receipt.totalOriginal
+        : typeof receipt.totalAmount === "number"
+          ? receipt.totalAmount
+          : null
   const differenceOriginal =
-    printed == null ? null : roundMoney(lineTotalOriginal - printed)
+    printed == null ? null : fromMinorUnits(lineMinor - toMinorUnits(printed))
 
   let processingStatus: ReceiptProcessingStatus =
     receipt.processingStatus || (items.length ? "extracted" : "saved")

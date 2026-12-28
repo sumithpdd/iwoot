@@ -12,6 +12,7 @@ import { validateReceipt, validateReceiptUpdate } from "@/lib/validators/receipt
 import { Receipt } from "@/lib/types/receipt"
 import { prepareReceiptForSave } from "@/lib/server/groceries"
 import { isShoppingReceipt } from "@/lib/types/receipt"
+import { syncGroceryCatalogueFromReceipt } from "@/lib/server/grocery-catalogue"
 
 type Ctx = { params: { id: string } }
 
@@ -93,6 +94,14 @@ export async function PATCH(request: Request, context: Ctx) {
 
   try {
     await repo.updateReceiptDoc(id, prepared)
+    if (isShoppingReceipt({ kind: (prepared.kind as Receipt["kind"]) ?? existing.kind })) {
+      const items = await syncGroceryCatalogueFromReceipt(
+        uid,
+        { ...existing, ...prepared, id, userId: uid } as Receipt,
+        { incrementPurchase: false }
+      )
+      await repo.updateReceiptDoc(id, { items })
+    }
     return NextResponse.json({ ok: true })
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Update failed"

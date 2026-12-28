@@ -25,6 +25,7 @@ import { Edit, Eye, Trash2 } from "lucide-react"
 import { ReceiptService } from "@/lib/services/receipt.service"
 import { useToast } from "@/hooks/use-toast"
 import GroceryReceiptDetail from "@/components/grocery-receipt-detail"
+import GroceryThumb from "@/components/grocery-thumb"
 import {
   Bar,
   BarChart,
@@ -264,7 +265,7 @@ export default function GroceryDashboard({
             <Input
               value={itemQuery}
               onChange={(e) => setItemQuery(e.target.value)}
-              placeholder="Search Mandler, almonds, nuts, Cashewnødder…"
+              placeholder="Search Mandler, almonds, valnødder, walnuts, nuts…"
             />
             <Select value={category} onValueChange={setCategory}>
               <SelectTrigger>
@@ -300,6 +301,7 @@ export default function GroceryDashboard({
               <thead>
                 <tr className="border-b text-left">
                   <th className="py-2">Day</th>
+                  <th> </th>
                   <th>Item</th>
                   <th>Category</th>
                   <th>Original</th>
@@ -315,6 +317,9 @@ export default function GroceryDashboard({
                   return (
                   <tr key={`${point.receiptId}-${point.itemName}-${index}`} className="border-b">
                     <td className="py-2">{point.receiptDate.slice(0, 10)}</td>
+                    <td className="py-2 pr-2">
+                      <GroceryThumb src={point.thumbnailUrl} alt={names.original} />
+                    </td>
                     <td>
                       <div>{names.original}</div>
                       {names.english && (
@@ -390,6 +395,18 @@ export default function GroceryDashboard({
                   </div>
                 )}
                 <p>{receipt.items.length} items</p>
+                <div className="flex flex-wrap gap-1">
+                  {receipt.items.slice(0, 6).map((item) => (
+                    <GroceryThumb
+                      key={item.id}
+                      src={item.thumbnailUrl}
+                      alt={item.nameEn || item.name || "Grocery item"}
+                    />
+                  ))}
+                </div>
+                {!receipt.receiptImage && (
+                  <p className="text-muted-foreground">Receipt image missing</p>
+                )}
                 {receipt.receiptImage && (
                   <a
                     href={receipt.receiptImage}

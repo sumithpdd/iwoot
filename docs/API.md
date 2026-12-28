@@ -21,12 +21,16 @@ Server ignores client-supplied `userId`.
 | GET/POST | `/api/products` | List / create; creates set `schemaVersion` |
 | GET/PATCH/DELETE | `/api/products/[id]` | Owner only |
 | GET | `/api/products/[id]/photos/zip` | Owner zip of images |
-| GET/POST | `/api/receipts` | Inventory receipts, plus grocery/household shopping receipts (`kind`, original currency, FX, discounts) |
+| GET/POST | `/api/receipts` | Inventory receipts, plus grocery/household shopping receipts (`kind`, original currency, FX, discounts, VAT, deposit). Shopping saves are idempotent. Money is stored as decimals and integer minor units (`*Minor`) |
 | GET/PATCH/DELETE | `/api/receipts/[id]` | |
 | GET | `/api/receipts/by-product/[productId]` | |
 | GET/PATCH | `/api/settings` | Home currency (default `GBP`) |
 | GET | `/api/groceries` | Shopping receipts plus weekly / category / item spend and shop visits |
-| GET | `/api/groceries/history` | `q`, `category`, `period` (`all`, `this_week`, `last_week`, `this_month`, `last_month`). `q` matches Danish till text and English names |
+| GET | `/api/groceries/history` | `q`, `category`, `period` (`all`, `this_week`, `last_week`, `this_month`, `last_month`). `q` matches Danish till text and English names, including walnuts/valnødder |
+| GET/POST | `/api/groceries/products` | Reusable grocery catalogue. Search with `q`. Products store brand, barcode, pack size, localised names, thumbnail, and image references |
+| GET/PATCH | `/api/groceries/products/[id]` | Owner-only catalogue product; PATCH can set thumbnail or attach an image URL |
+| POST | `/api/groceries/import` | Idempotent grocery import. JSON or multipart `file` + `payload`. Same shop and receipt number returns the existing transaction. Receipt image stays `missing` until bytes are stored |
+| POST | `/api/groceries/receipts/[id]/attachment` | Store the original receipt image and mark `receiptImageStatus=uploaded` only after Storage succeeds |
 | GET | `/api/audit` | Dry-run catalogue audit. `?migration=1` returns the read-only migration report |
 | GET | `/api/search` | `q` — unified `search_iwoot` |
 | GET/POST | `/api/stores`, `/api/brands` | |

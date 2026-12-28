@@ -805,6 +805,109 @@ export function buildInventoryChatTools(uid: string) {
       execute: async (args) => h.get_receipt(args),
     }),
 
+    list_grocery_transactions: tool({
+      description: "List grocery transactions with VAT, deposit, discount, and image status.",
+      inputSchema: z.object({}),
+      execute: async () => h.list_grocery_transactions(),
+    }),
+
+    get_grocery_transaction: tool({
+      description: "Get one grocery transaction with line thumbnails.",
+      inputSchema: z.object({ receiptId: z.string() }),
+      execute: async (args) => h.get_grocery_transaction(args),
+    }),
+
+    search_grocery_products: tool({
+      description: "Search reusable grocery products by English or local names.",
+      inputSchema: z.object({ query: z.string().optional() }),
+      execute: async (args) => h.search_grocery_products(args),
+    }),
+
+    import_grocery_receipt: tool({
+      description: "Import a grocery receipt idempotently. Stores the image only when bytes are received.",
+      inputSchema: z.object({
+        receiptNumber: z.string().optional(),
+        storeName: z.string().optional(),
+        receiptDate: z.string().optional(),
+        items: z
+          .array(
+            z.object({
+              name: z.string(),
+              discountedPrice: z.number(),
+              quantity: z.number().optional(),
+              originalPrice: z.number().optional(),
+              nameEn: z.string().optional(),
+              category: z.string().optional(),
+            })
+          )
+          .optional(),
+        totalOriginal: z.number().optional(),
+        discountOriginal: z.number().optional(),
+        vatOriginal: z.number().optional(),
+        depositOriginal: z.number().optional(),
+        imageUrl: z.string().optional(),
+        base64: z.string().optional(),
+      }),
+      execute: async (args) => h.import_grocery_receipt(args),
+    }),
+
+    upload_receipt_attachment: tool({
+      description: "Store the original receipt image on an existing grocery transaction.",
+      inputSchema: z.object({
+        receiptId: z.string(),
+        imageUrl: z.string().optional(),
+        base64: z.string().optional(),
+        mimeType: z.string().optional(),
+      }),
+      execute: async (args) => h.upload_receipt_attachment(args),
+    }),
+
+    upsert_grocery_product: tool({
+      description: "Create or update a reusable grocery catalogue product.",
+      inputSchema: z.object({
+        name: z.string(),
+        nameEn: z.string().optional(),
+        brand: z.string().optional(),
+        barcode: z.string().optional(),
+        packSize: z.number().optional(),
+        category: z.string().optional(),
+      }),
+      execute: async (args) => h.upsert_grocery_product(args),
+    }),
+
+    add_product_image_reference: tool({
+      description: "Attach an exact or representative grocery product image.",
+      inputSchema: z.object({
+        productId: z.string(),
+        imageUrl: z.string().optional(),
+        matchType: z.enum(["exact", "representative"]).optional(),
+        setPrimary: z.boolean().optional(),
+      }),
+      execute: async (args) => h.add_product_image_reference(args),
+    }),
+
+    set_product_thumbnail: tool({
+      description: "Set the reusable grocery product thumbnail.",
+      inputSchema: z.object({
+        productId: z.string(),
+        thumbnailUrl: z.string().optional(),
+        imageReferenceId: z.string().optional(),
+      }),
+      execute: async (args) => h.set_product_thumbnail(args),
+    }),
+
+    get_grocery_purchase_history: tool({
+      description: "Purchase history for a grocery item, including receipt references.",
+      inputSchema: z.object({
+        query: z.string().optional(),
+        category: z.string().optional(),
+        period: z
+          .enum(["all", "this_week", "last_week", "this_month", "last_month"])
+          .optional(),
+      }),
+      execute: async (args) => h.get_grocery_purchase_history(args),
+    }),
+
     list_receipts: tool({
       description: "List receipts with optional filters.",
       inputSchema: z.object({

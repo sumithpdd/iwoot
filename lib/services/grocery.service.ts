@@ -1,5 +1,6 @@
 import { apiRequest } from "@/lib/api/http"
 import type { Receipt } from "@/lib/types/receipt"
+import type { GroceryProduct } from "@/lib/types/grocery-product"
 import type {
   GroceryHistoryResult,
   GroceryPeriod,
@@ -69,6 +70,14 @@ export class GroceryService {
       method: "POST",
       body: JSON.stringify({ query }),
     })
+  }
+
+  static async searchProducts(
+    getToken: () => Promise<string | null>,
+    query?: string
+  ): Promise<{ count: number; products: GroceryProduct[] }> {
+    const qs = query ? `?q=${encodeURIComponent(query)}` : ""
+    return apiRequest(getToken, `/api/groceries/products${qs}`)
   }
 
   static async scanReceipt(

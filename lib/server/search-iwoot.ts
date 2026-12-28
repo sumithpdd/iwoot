@@ -32,10 +32,11 @@ export interface IwootSearchHit {
   amount: number | null
   currency: string | null
   source: string | null
+  thumbnailUrl?: string | null
 }
 
 const GROCERY_HINT =
-  /\b(almonds?|mandler|cashew|cashewnødder|nuts?|nødder|milk|mælk|grocery|groceries|receipt|føtex|fotex|købte|bought|shopping|butter|smør|eggs?|æg)\b/i
+  /\b(almonds?|mandler|cashew|cashewnødder|walnuts?|valnødder|nuts?|nødder|milk|mælk|grocery|groceries|receipt|føtex|fotex|købte|bought|shopping|butter|smør|eggs?|æg|cauliflower|blomkål|raspberr(?:y|ies)|hindbær)\b/i
 
 function groceryIntent(query: string, entityTypes?: IwootEntityType[]): boolean {
   if (entityTypes?.length) {
@@ -199,6 +200,7 @@ export async function searchIwoot(
         amount: point.discountedPrice,
         currency: point.originalCurrency,
         source: point.receiptNumber || point.receiptId,
+        thumbnailUrl: point.thumbnailUrl ?? null,
       })
     }
   }

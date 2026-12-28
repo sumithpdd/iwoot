@@ -10,6 +10,8 @@ import { validateReceipt } from "@/lib/validators/receipt.validator"
 import { Receipt } from "@/lib/types/receipt"
 import { isClientEntityId } from "@/lib/utils/client-entity-id"
 import { prepareReceiptForSave } from "@/lib/server/groceries"
+import { saveGroceryReceipt } from "@/lib/server/grocery-import"
+import { isShoppingReceipt } from "@/lib/types/receipt"
 
 export async function GET(request: Request) {
   const uid = await getUidFromRequest(request)
@@ -53,6 +55,24 @@ export async function POST(request: Request) {
       ;(receiptData as { storeId: string }).storeId = sid
     } else {
       delete (receiptData as { storeId?: string }).storeId
+    }
+  }
+
+  if (isShoppingReceipt(receiptData)) {
+    try {
+      const saved = await saveGroceryReceipt(uid, receiptData, {
+        clientId: clientId || undefined,
+      })
+      if (!saved.ok) return badRequest(saved.error)
+      return NextResponse.json({
+        id: saved.receiptId,
+        created: saved.created,
+        duplicate: saved.duplicate,
+        receiptImageStatus: saved.receiptImageStatus,
+      })
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : "Could not save grocery receipt"
+      return badRequest(msg)
     }
   }
 

@@ -115,6 +115,18 @@ vi.mock("@/lib/server/ai/grocery-receipt-parse", () => ({
   parseGroceryReceiptImage: vi.fn(),
 }))
 
+vi.mock("@/lib/server/grocery-import", () => ({
+  listGroceryTransactions: vi.fn(),
+  getGroceryTransaction: vi.fn(),
+  saveGroceryReceipt: vi.fn(),
+  importGroceryReceipt: vi.fn(),
+  uploadReceiptAttachment: vi.fn(),
+  searchGroceryProducts: vi.fn(),
+  upsertGroceryProduct: vi.fn(),
+  addProductImageReference: vi.fn(),
+  setProductThumbnail: vi.fn(),
+}))
+
 vi.mock("@/lib/server/repositories/receipts.repository", () => ({
   createReceiptDoc: vi.fn(),
   listReceiptsByUser: vi.fn(),
@@ -175,6 +187,15 @@ const REQUIRED_HANDLER_TOOLS = [
   "reorder_product_images",
   "audit_inventory_catalogue",
   "migration_dry_run",
+  "list_grocery_transactions",
+  "get_grocery_transaction",
+  "import_grocery_receipt",
+  "upload_receipt_attachment",
+  "search_grocery_products",
+  "upsert_grocery_product",
+  "add_product_image_reference",
+  "set_product_thumbnail",
+  "get_grocery_purchase_history",
 ] as const
 
 describe("createInventoryToolHandlers (architecture)", () => {

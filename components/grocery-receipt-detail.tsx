@@ -17,6 +17,7 @@ import { Input } from "@/components/ui/input"
 import { ReceiptService } from "@/lib/services/receipt.service"
 import { useState } from "react"
 import { formatAiUsageLine } from "@/lib/utils/ai-usage-format"
+import GroceryThumb from "@/components/grocery-thumb"
 
 interface GroceryReceiptDetailProps {
   receipt: Receipt | null
@@ -115,6 +116,36 @@ export default function GroceryReceiptDetail({
                 </span>
               </div>
             )}
+            {(receipt.depositOriginal ?? 0) > 0 && (
+              <div className="flex justify-between">
+                <span>Deposit</span>
+                <span>
+                  {receipt.depositOriginal?.toFixed(2)} {originalCurrency}
+                </span>
+              </div>
+            )}
+            {(receipt.vatOriginal ?? 0) > 0 && (
+              <div className="flex justify-between">
+                <span>VAT included</span>
+                <span>
+                  {receipt.vatOriginal?.toFixed(2)} {originalCurrency}
+                </span>
+              </div>
+            )}
+            {receipt.paymentMethod && (
+              <div className="flex justify-between">
+                <span>Payment</span>
+                <span>{receipt.paymentMethod}</span>
+              </div>
+            )}
+            <div className="flex justify-between">
+              <span>Receipt image</span>
+              <span>
+                {receipt.receiptImage || receipt.receiptImageStatus === "uploaded"
+                  ? "uploaded"
+                  : "missing"}
+              </span>
+            </div>
           </div>
           <div className="rounded-md border p-3 space-y-2">
             {receipt.storeAddress && <p>{receipt.storeAddress}</p>}
@@ -135,6 +166,7 @@ export default function GroceryReceiptDetail({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b text-left">
+                <th className="py-2"> </th>
                 <th className="py-2">Item</th>
                 <th>Category</th>
                 <th>Qty</th>
@@ -150,6 +182,9 @@ export default function GroceryReceiptDetail({
                 const qty = item.quantity || 1
                 return (
                   <tr key={item.id} className="border-b align-top">
+                    <td className="py-2 pr-2">
+                      <GroceryThumb src={item.thumbnailUrl} alt={names.original} />
+                    </td>
                     <td className="py-2">
                       {editingId === item.id ? (
                         <div className="flex gap-1">
