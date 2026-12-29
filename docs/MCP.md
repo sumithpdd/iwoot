@@ -97,7 +97,7 @@ Also accepted: Firebase ID token as Bearer (full read+write for that user), or `
 | `create_note` / `list_notes` / `get_note` / `update_note` | Structured Markdown notes |
 | `get_note_history` / `restore_note_revision` / `search_notes` | Revisions and search |
 | `create_tag` / `list_tags` / `assign_tag` / `remove_tag` / `search_by_tag` | Project tags |
-| `get_project_overview` / `get_research_timeline` | Project dashboard |
+| `get_project_overview` / `get_research_timeline` | Project dashboard; selected alternatives and conditional/historical prices are labelled |
 | `list_price_history` / `record_stock_status` | Available vs historical prices |
 | `create_price_watch` / `list_price_watches` | Restock and price watches |
 | `reuse_catalogue_product_image` | Catalogue photo reuse with provenance |

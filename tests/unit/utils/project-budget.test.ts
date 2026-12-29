@@ -74,7 +74,69 @@ describe("estimateProjectBudget", () => {
       }),
     ])
     const budget = estimateProjectBudget(grouped)
-    expect(budget.grossUpgradeCost).toBe(3499)
+    expect(budget.grossUpgradeCost).toBe(3299)
     expect(budget.lines.filter((line) => line.counted)).toHaveLength(1)
+    expect(budget.selectedAlternatives[0]?.name).toMatch(/R95H/)
+  })
+
+  it("labels conditional and out-of-stock counted prices and names the selected alternative", () => {
+    const budget = estimateProjectBudget([
+      makeWantProduct({
+        id: "a5",
+        name: "second A5",
+        brand: "B&O",
+        currentPrice: 899,
+        priceBenchmarks: [
+          {
+            id: "oos",
+            itemLabel: "A5 from price",
+            venue: "Smart Home Sounds",
+            priceGbp: 899,
+            lastCheckedIso: "2026-12-28",
+            stockStatus: "out_of_stock",
+          },
+        ],
+      }),
+      makeWantProduct({
+        id: "r95",
+        name: "R95H 75-inch TV",
+        brand: "Samsung",
+        currentPrice: 2799.3,
+        buyingStage: "shortlisted",
+        alternativeGroupId: "tv-75",
+        priceBenchmarks: [
+          {
+            id: "epp",
+            itemLabel: "R95H EPP",
+            venue: "Samsung UK Networks/EPP",
+            priceGbp: 2799.3,
+            lastCheckedIso: "2026-12-28",
+            notes: "User-observed account-specific basket/product price; confirm at checkout.",
+          },
+          {
+            id: "currys",
+            itemLabel: "R95H public",
+            venue: "Currys",
+            priceGbp: 3599,
+            lastCheckedIso: "2026-12-12",
+            notes: "Five-year guarantee shown.",
+          },
+        ],
+      }),
+      makeWantProduct({
+        id: "sony",
+        name: "BRAVIA 9 II 75-inch TV",
+        brand: "Sony",
+        currentPrice: 3999,
+        buyingStage: "shortlisted",
+        alternativeGroupId: "tv-75",
+      }),
+    ])
+    expect(budget.selectedAlternatives[0]?.productId).toBe("r95")
+    expect(budget.selectedAlternatives[0]?.otherShortlisted.join(" ")).toMatch(/BRAVIA/)
+    expect(budget.lines.find((line) => line.productId === "a5")?.offerKind).toBe("out_of_stock")
+    expect(budget.lines.find((line) => line.productId === "r95")?.offerKind).toBe("conditional")
+    expect(budget.assumptions.join(" ")).toMatch(/conditional/)
+    expect(budget.assumptions.join(" ")).toMatch(/out of stock/)
   })
 })

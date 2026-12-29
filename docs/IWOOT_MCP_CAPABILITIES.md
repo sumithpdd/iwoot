@@ -109,7 +109,7 @@ Search `almonds` or `Mandler`. Search `walnuts` or `valnødder`. Search `nuts` r
 | `get_note_history` / `restore_note_revision` / `search_notes` | Diffs and restore |
 | `create_tag` / `list_tags` / `rename_tag` / `merge_tags` | User-scoped reusable tags; create is idempotent by slug |
 | `assign_tag` / `remove_tag` / `search_by_tag` | Many-to-many assignment |
-| `get_project_overview` / `get_research_timeline` | Project dashboard; alternatives are not double-counted |
+| `get_project_overview` / `get_research_timeline` | Project dashboard; alternatives are not double-counted. Budget names the selected alternative and labels out-of-stock, historical, and conditional prices |
 | `list_price_history` / `record_stock_status` | Out-of-stock, sold, historical, unverified, and conditional offers are not current deals |
 | `create_price_watch` / `list_price_watches` | `user_requested` restock notices are distinct from `iwoot_managed` watches |
 | `reuse_catalogue_product_image` | Catalogue photo reuse with provenance; serial and condition are not copied |

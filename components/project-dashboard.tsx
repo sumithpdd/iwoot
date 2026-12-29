@@ -25,6 +25,9 @@ type Overview = {
     netUpgradeCost: number
     uncountedAlternativeTotal: number
     labels: { gross: string; resale: string; net: string }
+    selectedAlternatives?: Array<Record<string, unknown>>
+    assumptions?: string[]
+    lines?: Array<Record<string, unknown>>
   }
   pendingStockAlerts?: Array<Record<string, unknown>>
   latestDecisions?: Array<Record<string, unknown>>
@@ -202,6 +205,39 @@ export default function ProjectDashboard() {
                 Alternative options excluded from the combined total: £
                 {overview.budget.uncountedAlternativeTotal.toFixed(2)}. Estimates only.
               </p>
+              {(overview.budget.selectedAlternatives || []).length > 0 && (
+                <div className="sm:col-span-3 space-y-1 text-sm">
+                  <p className="font-medium">Selected alternatives</p>
+                  {(overview.budget.selectedAlternatives || []).map((item) => (
+                    <p key={String(item.productId)}>
+                      {String(item.name)} · {money(item.amount)} · {String(item.offerKind || "unknown").replace(/_/g, " ")} ·{" "}
+                      {String(item.reason || "")}
+                    </p>
+                  ))}
+                </div>
+              )}
+              {(overview.budget.assumptions || []).length > 0 && (
+                <div className="sm:col-span-3 space-y-1 text-sm text-muted-foreground">
+                  <p className="font-medium text-foreground">Budget assumptions</p>
+                  {(overview.budget.assumptions || []).map((assumption) => (
+                    <p key={assumption}>{assumption}</p>
+                  ))}
+                </div>
+              )}
+              {(overview.budget.lines || []).length > 0 && (
+                <div className="sm:col-span-3 space-y-1 text-sm">
+                  <p className="font-medium">Budget lines</p>
+                  {(overview.budget.lines || []).map((line) => (
+                    <p key={String(line.productId)} className="text-muted-foreground">
+                      {String(line.name)} · {String(line.role)} · {money(line.amount)} ·{" "}
+                      {line.counted ? "counted" : "not counted"} · {String(line.offerKind || "unknown").replace(/_/g, " ")}
+                      {line.currentlyAvailablePrice != null
+                        ? ` · public available ${money(line.currentlyAvailablePrice)}`
+                        : ""}
+                    </p>
+                  ))}
+                </div>
+              )}
             </CardContent>
           </Card>
           {(

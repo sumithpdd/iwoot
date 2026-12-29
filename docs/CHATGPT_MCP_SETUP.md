@@ -96,9 +96,10 @@ The full catalogue is in `docs/IWOOT_MCP_CAPABILITIES.md` and `docs/MCP.md`. Aft
 
 After refresh, in a new chat with the IWOOT app selected:
 
-1. Ask which IWOOT tools are available. The list should include `search_iwoot`, `search_grocery_purchases`, and `list_grocery_transactions`.
+1. Ask which IWOOT tools are available. The list should include `search_iwoot`, `create_note`, `list_tags`, `get_project_overview`, `search_grocery_purchases`, and `list_grocery_transactions`. Production currently advertises MCP `0.7.0` and 121 tools.
 2. Ask: `Did I buy almonds on my last grocery trip?` The result should cite receipt `2105-51-773-5` and `Salling almonds 200 g`.
 3. Ask for a read-only catalogue audit. The tool should return findings and must not write records.
+4. Ask for the HomeEntertainment 2027 upgrade project overview. Confirm owned and wanted Beosound A5 records stay separate.
 
 If those tools are missing, refresh again, then reconnect.
 
@@ -106,7 +107,7 @@ If those tools are missing, refresh again, then reconnect.
 
 ChatGPT can pass a file object (`download_url`, `file_id`, optional `mime_type` and `file_name`) to `attach_product_image` and `upload_product_image`. The server fetches `download_url` and stores a durable copy.
 
-After deploy, refresh the ChatGPT custom app and start a new conversation. Production `tools/list` should advertise server `0.6.1` and the grocery tools above. ChatGPT itself still needs that refresh before the new names appear in a chat.
+After deploy, refresh the ChatGPT custom app and start a new conversation. Production `initialize` should advertise server `0.7.0`. ChatGPT itself still needs that refresh before the new names appear in a chat.
 
 If a ChatGPT attachment does not reach the tool:
 

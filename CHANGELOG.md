@@ -10,6 +10,7 @@
 - Notes/tags migration applied after approval: 27 legacy snapshots, 32 structured notes, one `HomeEntertainment 2027 upgrade` tag on 11 products. `product.notes` was kept unchanged.
 - Production MCP recovered after Markdown sanitizer imports were kept off the server notes path.
 - Project dashboard latest decisions read `Decision:` lines from structured notes. User-requested restock alerts attach to the wanted product, not the owned unit.
+- Project budget names the selected alternative and labels out-of-stock, historical, and conditional counted prices.
 
 ## 2026-12-28 — Grocery image backfill, MCP 0.6.1
 

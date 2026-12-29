@@ -40,7 +40,7 @@ Server ignores client-supplied `userId`.
 | GET/POST | `/api/tags` | User-scoped reusable tags |
 | PATCH | `/api/tags/[id]` | Rename, recolour, or `{ mergeIntoTagId }` |
 | GET/POST | `/api/tags/assign` | Search by tag; POST assign/remove |
-| GET | `/api/projects` | Project overview for `tagId` or `q`. Includes budget, alternatives, outstanding tasks, documents, decisions, and research timeline. `timeline=1` returns research timeline |
+| GET | `/api/projects` | Project overview for `tagId` or `q`. Includes budget totals, selected alternatives, assumptions, line-level offer kinds (including historical and conditional prices), outstanding tasks, documents, decisions, and research timeline. `timeline=1` returns research timeline |
 | GET/POST | `/api/price-watches` | Price and restock watches. `kind=user_requested` is distinct from `iwoot_managed` |
 | GET/POST | `/api/products/[id]/price-research` | Available vs sold, historical, unverified, conditional, or out-of-stock benchmarks; POST records stock status |
 | POST | `/api/products/[id]/catalogue-image` | Reuse another product's catalogue photo with provenance. Does not copy serial or condition |
