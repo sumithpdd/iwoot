@@ -223,6 +223,20 @@ vercel remove [deployment-url]
 vercel logs [deployment-url]
 ```
 
+## Notes and tags migration (approval required)
+
+Applied on 28 December 2026 after owner approval and a Firestore backup.
+
+1. Export a Firestore backup of `products` (and `notes`/`tags` if they already exist) for the signed-in user.
+2. Call `GET /api/audit?notes=1` or MCP `notes_migration_dry_run`. Confirm affected product ids, proposed Legacy vs dated splits, and the single `HomeEntertainment 2027 upgrade` tag slug.
+3. Confirm Sonos Sub 4 / Era 300 remain absent unless invoice evidence is supplied. Do not invent those records.
+4. After explicit approval only: write `notesLegacySnapshot` as an exact copy of current `notes`, create structured notes, create the shared tag once, and assign tagged products. Keep `product.notes` until clients have moved.
+5. Rollback: restore `notes` from `notesLegacySnapshot`, delete migration-sourced notes and tags created by the apply, or restore the Firestore backup.
+
+Production result: 27 snapshots, 32 structured notes, one shared project tag assigned to 11 products. Prices, ownership, serials, and original `notes` strings were unchanged. Latest production deploy: `dpl_8rGvLyCaiv6VWoVmSoQWJwkbN4dD` at https://iwoot.vercel.app.
+
+Local `npm run dev` uses the same Firebase project as production. Creating tags or notes in the local UI writes live data.
+
 ## Next Steps
 
 After successful deployment:
@@ -231,6 +245,7 @@ After successful deployment:
 3. Configure custom domain (optional)
 4. Set up preview deployments for pull requests
 5. Enable Vercel Analytics for performance monitoring
+6. Refresh the ChatGPT custom app after MCP `0.7.0` is deployed so the notes, tags, and project tools appear
 
 ## Support
 

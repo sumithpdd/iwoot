@@ -110,6 +110,46 @@ vi.mock("@/lib/server/migration-dry-run", () => ({
   migrationDryRun: vi.fn(),
 }))
 
+vi.mock("@/lib/server/notes-migration", () => ({
+  notesMigrationDryRun: vi.fn(),
+}))
+
+vi.mock("@/lib/server/resale/notes", () => ({
+  createNote: vi.fn(),
+  getNote: vi.fn(),
+  getNoteHistory: vi.fn(),
+  listNotes: vi.fn(),
+  restoreNoteRevision: vi.fn(),
+  searchNotes: vi.fn(),
+  updateNote: vi.fn(),
+}))
+
+vi.mock("@/lib/server/resale/tags", () => ({
+  assignTag: vi.fn(),
+  createTag: vi.fn(),
+  listTags: vi.fn(),
+  mergeTags: vi.fn(),
+  removeTag: vi.fn(),
+  renameTag: vi.fn(),
+  searchByTag: vi.fn(),
+}))
+
+vi.mock("@/lib/server/resale/projects", () => ({
+  getProjectOverview: vi.fn(),
+  getResearchTimeline: vi.fn(),
+}))
+
+vi.mock("@/lib/server/resale/price-watches", () => ({
+  createPriceWatch: vi.fn(),
+  listPriceHistory: vi.fn(),
+  listPriceWatches: vi.fn(),
+  recordStockStatus: vi.fn(),
+}))
+
+vi.mock("@/lib/server/resale/catalogue-image-reuse", () => ({
+  reuseCatalogueProductImage: vi.fn(),
+}))
+
 vi.mock("@/lib/server/ai/grocery-receipt-parse", () => ({
   loadReceiptImageBytes: vi.fn(),
   parseGroceryReceiptImage: vi.fn(),
@@ -125,6 +165,7 @@ vi.mock("@/lib/server/grocery-import", () => ({
   upsertGroceryProduct: vi.fn(),
   addProductImageReference: vi.fn(),
   setProductThumbnail: vi.fn(),
+  fillMissingGroceryImages: vi.fn(),
 }))
 
 vi.mock("@/lib/server/repositories/receipts.repository", () => ({
@@ -195,7 +236,27 @@ const REQUIRED_HANDLER_TOOLS = [
   "upsert_grocery_product",
   "add_product_image_reference",
   "set_product_thumbnail",
+  "fill_missing_grocery_images",
   "get_grocery_purchase_history",
+  "append_product_notes",
+  "create_note",
+  "list_notes",
+  "get_note",
+  "update_note",
+  "get_note_history",
+  "restore_note_revision",
+  "search_notes",
+  "create_tag",
+  "list_tags",
+  "assign_tag",
+  "remove_tag",
+  "search_by_tag",
+  "get_project_overview",
+  "get_research_timeline",
+  "list_price_history",
+  "record_stock_status",
+  "create_price_watch",
+  "list_price_watches",
 ] as const
 
 describe("createInventoryToolHandlers (architecture)", () => {

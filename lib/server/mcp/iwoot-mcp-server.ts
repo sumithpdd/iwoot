@@ -52,7 +52,7 @@ export function createIwootMcpServer(
   const h = createInventoryToolHandlers(uid)
   const server = new McpServer({
     name: "iwoot",
-    version: "0.6.0",
+    version: "0.7.0",
   })
 
   const OWNERSHIP_ENUM = [
@@ -349,10 +349,14 @@ export function createIwootMcpServer(
               "research",
               "listing",
               "note",
+              "tag",
+              "specification",
+              "purchase",
             ])
           )
           .optional(),
         limit: z.number().int().positive().max(100).optional(),
+        offset: z.number().int().nonnegative().optional(),
       },
     },
     async (args) => wrap(() => h.search_iwoot(args))
@@ -597,6 +601,135 @@ export function createIwootMcpServer(
     async (args) => wrap(() => h.upload_receipt(args))
   )
 
+  server.registerTool(
+    "list_notes",
+    {
+      description: "List structured notes for this user, optionally filtered by product or type.",
+      inputSchema: {
+        entityType: z.string().optional(),
+        entityId: z.string().optional(),
+        noteType: z.string().optional(),
+        query: z.string().optional(),
+        includeArchived: z.boolean().optional(),
+        order: z.enum(["asc", "desc"]).optional(),
+        limit: z.number().optional(),
+        offset: z.number().optional(),
+      },
+    },
+    async (args) => wrap(() => h.list_notes(args as never))
+  )
+
+  server.registerTool(
+    "get_note",
+    {
+      description: "Get one structured note by id. Legacy notes use id legacy:{productId}.",
+      inputSchema: { noteId: z.string() },
+    },
+    async (args) => wrap(() => h.get_note(args))
+  )
+
+  server.registerTool(
+    "get_note_history",
+    {
+      description: "Revision history and before/after diffs for a structured note.",
+      inputSchema: { noteId: z.string() },
+    },
+    async (args) => wrap(() => h.get_note_history(args))
+  )
+
+  server.registerTool(
+    "search_notes",
+    {
+      description: "Search structured notes by title or Markdown body.",
+      inputSchema: {
+        query: z.string(),
+        limit: z.number().optional(),
+        offset: z.number().optional(),
+      },
+    },
+    async (args) => wrap(() => h.search_notes(args))
+  )
+
+  server.registerTool(
+    "list_tags",
+    { description: "List this user's reusable project tags." },
+    async () => wrap(() => h.list_tags())
+  )
+
+  server.registerTool(
+    "search_by_tag",
+    {
+      description: "Find products, baskets and receipts assigned to a tag.",
+      inputSchema: {
+        tagId: z.string().optional(),
+        slug: z.string().optional(),
+        query: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.search_by_tag(args))
+  )
+
+  server.registerTool(
+    "get_project_overview",
+    {
+      description:
+        "Project dashboard for a tag: owned, planned, alternatives, budget without double-counting alternatives, watches and timeline.",
+      inputSchema: {
+        tagId: z.string().optional(),
+        query: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.get_project_overview(args))
+  )
+
+  server.registerTool(
+    "get_research_timeline",
+    {
+      description: "Chronological research notes and activity for a product or project tag.",
+      inputSchema: {
+        query: z.string().optional(),
+        productId: z.string().optional(),
+        tagId: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.get_research_timeline(args))
+  )
+
+  server.registerTool(
+    "list_price_history",
+    {
+      description:
+        "Price benchmarks split into currently available deals versus historical or out-of-stock offers.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.list_price_history(args))
+  )
+
+  server.registerTool(
+    "list_price_watches",
+    {
+      description:
+        "Price and restock watches. User-requested notifications are distinct from IWOOT-managed watches.",
+      inputSchema: {
+        productId: z.string().optional(),
+        activeOnly: z.boolean().optional(),
+      },
+    },
+    async (args) => wrap(() => h.list_price_watches(args))
+  )
+
+  server.registerTool(
+    "notes_migration_dry_run",
+    {
+      description:
+        "Read-only preview of legacy notes, project-tag markers, and Sonos purchase-group audit. Does not write.",
+    },
+    async () => wrap(() => h.notes_migration_dry_run())
+  )
+
   if (!canWrite) {
     return server
   }
@@ -761,6 +894,19 @@ export function createIwootMcpServer(
       },
     },
     async (args) => wrap(() => h.set_product_thumbnail(args))
+  )
+
+  server.registerTool(
+    "fill_missing_grocery_images",
+    {
+      description:
+        "Backfill missing grocery catalogue images and receipt thumbnails. Exact matches require a barcode; otherwise images are labelled representative.",
+      inputSchema: {
+        limit: z.number().optional(),
+        productId: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.fill_missing_grocery_images(args))
   )
 
   server.registerTool(
@@ -1269,6 +1415,20 @@ export function createIwootMcpServer(
         specification: z.string().optional(),
         notes: z.string().optional(),
         lastCheckedIso: z.string().optional(),
+        retailer: z.string().optional(),
+        sku: z.string().optional(),
+        variant: z.string().optional(),
+        shipping: z.number().nullable().optional(),
+        discountCode: z.string().optional(),
+        cashback: z.number().nullable().optional(),
+        finalVerifiedPrice: z.number().nullable().optional(),
+        stockStatus: z.enum(["in_stock", "out_of_stock", "unknown", "preorder"]).optional(),
+        condition: z.enum(["brand_new", "open_box", "refurbished", "used", "unverified"]).optional(),
+        warranty: z.string().optional(),
+        offerExpiry: z.string().optional(),
+        source: z.string().optional(),
+        verificationStatus: z.enum(["verified", "unverified", "historical", "conditional"]).optional(),
+        historical: z.boolean().optional(),
       },
     },
     async (args) => wrap(() => h.add_price_benchmark(args))
@@ -1676,6 +1836,175 @@ export function createIwootMcpServer(
       },
     },
     async (args) => wrap(() => h.append_product_history(args))
+  )
+
+  server.registerTool(
+    "create_note",
+    {
+      description: "Create a structured Markdown note on a product, basket, receipt or project.",
+      inputSchema: {
+        title: z.string(),
+        bodyMarkdown: z.string(),
+        entityType: z.enum(["product", "want_basket", "receipt", "purchase_group", "research", "project"]),
+        entityId: z.string(),
+        noteType: z.string().optional(),
+        eventDate: z.string().nullable().optional(),
+        eventDateUnknown: z.boolean().optional(),
+        sourceType: z.enum(["user", "chatgpt", "mcp", "gemini", "migration", "unknown"]).optional(),
+        sourceLinks: z.array(z.string()).optional(),
+        attachmentIds: z.array(z.string()).optional(),
+        tagIds: z.array(z.string()).optional(),
+        pinned: z.boolean().optional(),
+      },
+    },
+    async (args) => wrap(() => h.create_note({ ...args, sourceType: args.sourceType || "mcp" } as never))
+  )
+
+  server.registerTool(
+    "update_note",
+    {
+      description: "Edit a structured note. Previous content is kept as a revision.",
+      inputSchema: {
+        noteId: z.string(),
+        title: z.string().optional(),
+        bodyMarkdown: z.string().optional(),
+        noteType: z.string().optional(),
+        eventDate: z.string().nullable().optional(),
+        pinned: z.boolean().optional(),
+        archived: z.boolean().optional(),
+        tagIds: z.array(z.string()).optional(),
+        attachmentIds: z.array(z.string()).optional(),
+      },
+    },
+    async (args) => wrap(() => h.update_note({ ...args, sourceType: "mcp" } as never))
+  )
+
+  server.registerTool(
+    "restore_note_revision",
+    {
+      description: "Restore a previous note revision. The current content is snapshotted first.",
+      inputSchema: {
+        noteId: z.string(),
+        revisionNumber: z.number().int().positive(),
+      },
+    },
+    async (args) => wrap(() => h.restore_note_revision(args))
+  )
+
+  server.registerTool(
+    "create_tag",
+    {
+      description: "Create a reusable user-scoped tag. Existing slugs are reused.",
+      inputSchema: {
+        displayName: z.string(),
+        colour: z.string().optional(),
+        description: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.create_tag(args))
+  )
+
+  server.registerTool(
+    "rename_tag",
+    {
+      description: "Rename a tag or update its colour/description.",
+      inputSchema: {
+        tagId: z.string(),
+        displayName: z.string().optional(),
+        colour: z.string().optional(),
+        description: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.rename_tag(args))
+  )
+
+  server.registerTool(
+    "merge_tags",
+    {
+      description: "Merge one tag into another and reassign products, baskets and receipts.",
+      inputSchema: {
+        sourceTagId: z.string(),
+        targetTagId: z.string(),
+      },
+    },
+    async (args) => wrap(() => h.merge_tags(args))
+  )
+
+  server.registerTool(
+    "assign_tag",
+    {
+      description: "Assign a tag to a product, basket, note, research item, purchase group or receipt.",
+      inputSchema: {
+        tagId: z.string(),
+        targetType: z.enum(["product", "want_basket", "note", "research", "purchase_group", "receipt"]),
+        targetId: z.string(),
+      },
+    },
+    async (args) => wrap(() => h.assign_tag(args))
+  )
+
+  server.registerTool(
+    "remove_tag",
+    {
+      description: "Remove a tag assignment without deleting the tag.",
+      inputSchema: {
+        tagId: z.string(),
+        targetType: z.enum(["product", "want_basket", "note", "research", "purchase_group", "receipt"]),
+        targetId: z.string(),
+      },
+    },
+    async (args) => wrap(() => h.remove_tag(args))
+  )
+
+  server.registerTool(
+    "record_stock_status",
+    {
+      description: "Record stock status on a price benchmark. Out-of-stock offers are not current deals.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        benchmarkId: z.string().optional(),
+        stockStatus: z.enum(["in_stock", "out_of_stock", "unknown", "preorder"]),
+        verificationStatus: z.enum(["verified", "unverified", "historical", "conditional"]).optional(),
+        historical: z.boolean().optional(),
+        lastCheckedIso: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.record_stock_status(args))
+  )
+
+  server.registerTool(
+    "create_price_watch",
+    {
+      description:
+        "Create a price or restock watch. kind=user_requested means the user asked a retailer; IWOOT is not automatically watching unless kind=iwoot_managed.",
+      inputSchema: {
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        retailer: z.string().optional(),
+        url: z.string().optional(),
+        targetPrice: z.number().optional(),
+        currency: z.string().optional(),
+        followUpDate: z.string().optional(),
+        restockNotificationRequested: z.boolean().optional(),
+        kind: z.enum(["user_requested", "iwoot_managed"]).optional(),
+        notes: z.string().optional(),
+      },
+    },
+    async (args) => wrap(() => h.create_price_watch(args))
+  )
+
+  server.registerTool(
+    "reuse_catalogue_product_image",
+    {
+      description:
+        "Reuse a catalogue photo on a second wanted unit. Does not copy serial number or condition.",
+      inputSchema: {
+        targetProductId: z.string(),
+        sourceProductId: z.string(),
+      },
+    },
+    async (args) => wrap(() => h.reuse_catalogue_product_image(args))
   )
 
   return server

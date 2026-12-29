@@ -984,12 +984,13 @@ export default function ProductDialog({
             setValue={setValue}
           />
         </div>
-        <div className="flex gap-1 items-center">
-          <Input
+        <div className="flex gap-2 items-start">
+          <textarea
             id="notes"
             {...register("notes")}
-            placeholder="Additional notes about this product..."
-            className="h-11 min-w-0 flex-1 text-base"
+            placeholder="Additional notes about this product. Use Research & Notes on the product details view for structured Markdown history."
+            rows={8}
+            className="min-h-[180px] w-full resize-y rounded-md border border-input bg-background px-3 py-2 text-base leading-relaxed"
           />
           <CopyToClipboardButton
             value={copyFieldText(watch("notes"))}

@@ -15,9 +15,13 @@ import { GroceryService, type GroceryOverview } from "@/lib/services/grocery.ser
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Plus, LogOut, Settings, Search, Grid3x3, List, Building2, Scale, Tags, ShoppingBasket } from "lucide-react"
+import { Plus, LogOut, Settings, Search, Grid3x3, List, Building2, Scale, Tags, ShoppingBasket, FolderKanban } from "lucide-react"
 import ProductList from "@/components/product-list"
 import ProductDialog from "@/components/product-dialog"
+import ProductDetailsDialog from "@/components/product-details-dialog"
+import ProjectDashboard from "@/components/project-dashboard"
+import { TagService } from "@/lib/services/tag.service"
+import type { UserTag } from "@/lib/types/tag"
 import ReceiptList from "@/components/receipt-list"
 import ReceiptDialog from "@/components/receipt-dialog"
 import GroceryReceiptDialog from "@/components/grocery-receipt-dialog"
@@ -61,6 +65,8 @@ function productMatchesSearch(p: Product, query: string): boolean {
     htmlToPlainText(p.description ?? ""),
     p.model,
     p.sku,
+    p.notes,
+    p.notesPreview,
   ]
   if (p.specifications) {
     for (const [k, v] of Object.entries(p.specifications)) {
@@ -106,6 +112,9 @@ export default function DashboardPage() {
   const [productFilter, setProductFilter] = useState<"all" | "want" | "have">("all")
   const [viewMode, setViewMode] = useState<"grid" | "table">("grid")
   const [editingProduct, setEditingProduct] = useState<Product | null>(null)
+  const [detailsProduct, setDetailsProduct] = useState<Product | null>(null)
+  const [detailsOpen, setDetailsOpen] = useState(false)
+  const [userTags, setUserTags] = useState<UserTag[]>([])
   const [editingReceipt, setEditingReceipt] = useState<Receipt | null>(null)
   const [searchQuery, setSearchQuery] = useState("")
   const [productSort, setProductSort] = useState<ProductSortOption>("updated-desc")
@@ -232,10 +241,13 @@ export default function DashboardPage() {
       void loadBrands()
       void loadSettings()
       void loadGroceries()
+      void TagService.list(getToken)
+        .then((result) => setUserTags(result.tags || []))
+        .catch(() => setUserTags([]))
     } else if (!authLoading && !user) {
       setLoading(false)
     }
-  }, [user, authLoading, loadProducts, loadReceipts, loadStores, loadBrands, loadSettings, loadGroceries])
+  }, [user, authLoading, getToken, loadProducts, loadReceipts, loadStores, loadBrands, loadSettings, loadGroceries])
 
   const handleOpenDialog = (type: ProductType, product?: Product) => {
     setSelectedType(type)
@@ -450,6 +462,10 @@ export default function DashboardPage() {
                 <Tags className="inline h-4 w-4 mr-1 align-text-bottom" aria-hidden />
                 Brands ({brands.length})
               </TabsTrigger>
+              <TabsTrigger value="projects" className="data-[state=active]:bg-gradient-to-r data-[state=active]:from-amber-500 data-[state=active]:to-orange-600 data-[state=active]:text-white">
+                <FolderKanban className="inline h-4 w-4 mr-1 align-text-bottom" aria-hidden />
+                Projects
+              </TabsTrigger>
             </TabsList>
             <div className="flex gap-2 w-full sm:w-auto">
               <Button
@@ -627,7 +643,11 @@ export default function DashboardPage() {
                   viewMode={viewMode}
                   viewerEmail={user?.email ?? null}
                   stores={stores}
-                  onEdit={(product) => handleOpenDialog(product.type, product)}
+                  tags={userTags}
+                  onEdit={(product) => {
+                    setDetailsProduct(product)
+                    setDetailsOpen(true)
+                  }}
                   onDelete={() => void loadProducts({ silent: true })}
                 />
               </CardContent>
@@ -706,6 +726,10 @@ export default function DashboardPage() {
             </Card>
           </TabsContent>
 
+          <TabsContent value="projects" className="space-y-4">
+            <ProjectDashboard />
+          </TabsContent>
+
           <TabsContent value="brands" className="space-y-4">
             <Card>
               <CardHeader>
@@ -728,6 +752,19 @@ export default function DashboardPage() {
             </Card>
           </TabsContent>
         </Tabs>
+
+        <ProductDetailsDialog
+          open={detailsOpen}
+          product={detailsProduct}
+          onClose={() => {
+            setDetailsOpen(false)
+            setDetailsProduct(null)
+          }}
+          onEdit={(product) => {
+            setDetailsOpen(false)
+            handleOpenDialog(product.type, product)
+          }}
+        />
 
         <ProductDialog
           open={dialogOpen}

@@ -16,11 +16,22 @@ vi.mock("@/lib/server/repositories/stores.repository", () => ({
 vi.mock("@/lib/server/repositories/brands.repository", () => ({
   listBrandsByUser: vi.fn(),
 }))
+vi.mock("@/lib/server/grocery-catalogue", () => ({
+  enrichReceiptsWithCatalogueThumbs: vi.fn(async (_uid: string, receipts: unknown) => receipts),
+}))
+vi.mock("@/lib/server/repositories/notes.repository", () => ({
+  listNotesByUser: vi.fn().mockResolvedValue([]),
+}))
+vi.mock("@/lib/server/repositories/tags.repository", () => ({
+  listTagsByUser: vi.fn().mockResolvedValue([]),
+}))
 
 import { listProductsByUser } from "@/lib/server/repositories/products.repository"
 import { listReceiptsByUser } from "@/lib/server/repositories/receipts.repository"
 import { listStoresByUser } from "@/lib/server/repositories/stores.repository"
 import { listBrandsByUser } from "@/lib/server/repositories/brands.repository"
+import { listNotesByUser } from "@/lib/server/repositories/notes.repository"
+import { listTagsByUser } from "@/lib/server/repositories/tags.repository"
 import { searchIwoot } from "@/lib/server/search-iwoot"
 
 const receipt: Receipt = {
@@ -53,6 +64,8 @@ describe("searchIwoot", () => {
     vi.mocked(listReceiptsByUser).mockResolvedValue([receipt])
     vi.mocked(listStoresByUser).mockResolvedValue([])
     vi.mocked(listBrandsByUser).mockResolvedValue([])
+    vi.mocked(listNotesByUser).mockResolvedValue([])
+    vi.mocked(listTagsByUser).mockResolvedValue([])
   })
 
   it("returns grocery hits for almonds and not unrelated Sonos assets", async () => {
@@ -72,5 +85,14 @@ describe("searchIwoot", () => {
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.hits.some((h) => h.source === "2105-51-773-5" || h.id === "r1")).toBe(true)
+  })
+
+  it("paginates unified search results", async () => {
+    const result = await searchIwoot(TEST_UID, { query: "Sonos Arc", limit: 1, offset: 0 })
+    expect(result.ok).toBe(true)
+    if (!result.ok) return
+    expect(result.limit).toBe(1)
+    expect(result.hits.length).toBeLessThanOrEqual(1)
+    expect(result.totalMatched).toBeGreaterThanOrEqual(result.hits.length)
   })
 })

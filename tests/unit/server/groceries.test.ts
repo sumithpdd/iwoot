@@ -21,6 +21,10 @@ vi.mock("@/lib/server/repositories/stores.repository", () => ({
   listStoresByUser: vi.fn(),
 }))
 
+vi.mock("@/lib/server/grocery-catalogue", () => ({
+  enrichReceiptsWithCatalogueThumbs: vi.fn(async (_uid: string, receipts: unknown) => receipts),
+}))
+
 import { fetchFxRate } from "@/lib/server/fx/frankfurter"
 import { getUserSettings } from "@/lib/server/repositories/user-settings.repository"
 import { findStoreByNameForUser } from "@/lib/server/repositories/stores.repository"

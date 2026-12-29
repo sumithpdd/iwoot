@@ -29,6 +29,7 @@ function mapDoc(id: string, data: Record<string, unknown>): WantBasket {
     researchSummary: data.researchSummary
       ? String(data.researchSummary)
       : undefined,
+    tagIds: Array.isArray(data.tagIds) ? (data.tagIds as string[]) : [],
     createdAt: data.createdAt ? String(data.createdAt) : undefined,
     updatedAt: data.updatedAt ? String(data.updatedAt) : undefined,
   }

@@ -72,6 +72,7 @@ import {
 } from "@/lib/server/groceries"
 import {
   addProductImageReference,
+  fillMissingGroceryImages,
   getGroceryTransaction,
   importGroceryReceipt,
   listGroceryTransactions,
@@ -102,6 +103,33 @@ import {
   updateProductPurchaseDetails,
 } from "@/lib/server/product-history"
 import { migrationDryRun } from "@/lib/server/migration-dry-run"
+import {
+  createNote,
+  getNote,
+  getNoteHistory,
+  listNotes,
+  restoreNoteRevision,
+  searchNotes,
+  updateNote,
+} from "@/lib/server/resale/notes"
+import {
+  assignTag,
+  createTag,
+  listTags,
+  mergeTags,
+  removeTag,
+  renameTag,
+  searchByTag,
+} from "@/lib/server/resale/tags"
+import { getProjectOverview, getResearchTimeline } from "@/lib/server/resale/projects"
+import {
+  createPriceWatch,
+  listPriceHistory,
+  listPriceWatches,
+  recordStockStatus,
+} from "@/lib/server/resale/price-watches"
+import { reuseCatalogueProductImage } from "@/lib/server/resale/catalogue-image-reuse"
+import { notesMigrationDryRun } from "@/lib/server/notes-migration"
 import type { GroceryPeriod } from "@/lib/utils/grocery-history"
 import {
   loadReceiptImageBytes,
@@ -150,6 +178,8 @@ export function summarizeProduct(p: Product) {
     date: p.date,
     website: p.website,
     notes: p.notes ?? null,
+    notesPreview: p.notesPreview ?? null,
+    tagIds: p.tagIds ?? [],
     descriptionPreview: htmlToPlainText(p.description || "").slice(0, 240) || null,
     imageCount: images.length,
   }
@@ -526,6 +556,9 @@ export function createInventoryToolHandlers(uid: string) {
       args: Parameters<typeof setProductThumbnail>[1]
     ) => setProductThumbnail(uid, args),
 
+    fill_missing_grocery_images: (args?: { limit?: number; productId?: string }) =>
+      fillMissingGroceryImages(uid, args ?? {}),
+
     parse_grocery_receipt: async (args: {
       imageUrl?: string
       base64?: string
@@ -713,6 +746,43 @@ export function createInventoryToolHandlers(uid: string) {
     ) => updateProductPurchaseDetails(uid, args),
 
     migration_dry_run: () => migrationDryRun(uid),
+
+    notes_migration_dry_run: () => notesMigrationDryRun(uid),
+
+    create_note: (args: Parameters<typeof createNote>[1]) => createNote(uid, args),
+    list_notes: (args: Parameters<typeof listNotes>[1]) => listNotes(uid, args ?? {}),
+    get_note: (args: { noteId: string }) => getNote(uid, args.noteId),
+    update_note: (args: Parameters<typeof updateNote>[1]) => updateNote(uid, args),
+    get_note_history: (args: { noteId: string }) => getNoteHistory(uid, args.noteId),
+    restore_note_revision: (args: Parameters<typeof restoreNoteRevision>[1]) =>
+      restoreNoteRevision(uid, args),
+    search_notes: (args: Parameters<typeof searchNotes>[1]) => searchNotes(uid, args),
+
+    create_tag: (args: Parameters<typeof createTag>[1]) => createTag(uid, args),
+    list_tags: () => listTags(uid),
+    rename_tag: (args: Parameters<typeof renameTag>[1]) => renameTag(uid, args),
+    merge_tags: (args: Parameters<typeof mergeTags>[1]) => mergeTags(uid, args),
+    assign_tag: (args: Parameters<typeof assignTag>[1]) => assignTag(uid, args),
+    remove_tag: (args: Parameters<typeof removeTag>[1]) => removeTag(uid, args),
+    search_by_tag: (args: Parameters<typeof searchByTag>[1]) => searchByTag(uid, args),
+
+    get_project_overview: (args: Parameters<typeof getProjectOverview>[1]) =>
+      getProjectOverview(uid, args),
+    get_research_timeline: (args: Parameters<typeof getResearchTimeline>[1]) =>
+      getResearchTimeline(uid, args),
+
+    list_price_history: (args: Parameters<typeof listPriceHistory>[1]) =>
+      listPriceHistory(uid, args),
+    record_stock_status: (args: Parameters<typeof recordStockStatus>[1]) =>
+      recordStockStatus(uid, args),
+    create_price_watch: (args: Parameters<typeof createPriceWatch>[1]) =>
+      createPriceWatch(uid, args),
+    list_price_watches: (args?: Parameters<typeof listPriceWatches>[1]) =>
+      listPriceWatches(uid, args ?? {}),
+
+    reuse_catalogue_product_image: (
+      args: Parameters<typeof reuseCatalogueProductImage>[1]
+    ) => reuseCatalogueProductImage(uid, args),
   }
 }
 

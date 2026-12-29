@@ -72,6 +72,22 @@ export class GroceryService {
     })
   }
 
+  static async fillMissingImages(
+    getToken: () => Promise<string | null>,
+    params?: { limit?: number; productId?: string }
+  ): Promise<{
+    ok: boolean
+    processed: number
+    remaining: number
+    catalogueReceiptsUpdated: number
+    results: Array<{ productId?: string; name?: string; stored?: boolean; matchType?: string | null }>
+  }> {
+    return apiRequest(getToken, "/api/groceries/products/images", {
+      method: "POST",
+      body: JSON.stringify(params ?? {}),
+    })
+  }
+
   static async searchProducts(
     getToken: () => Promise<string | null>,
     query?: string

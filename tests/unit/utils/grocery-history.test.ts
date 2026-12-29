@@ -87,6 +87,31 @@ describe("grocery history", () => {
     expect(summarizeGroceryHistory(history)).toMatch(/No bread purchases/)
   })
 
+  it("keeps walnut history when Refresh sends category=all", () => {
+    const walnuts: Receipt = {
+      ...shopping,
+      items: [
+        {
+          id: "w1",
+          productId: "g:valnodder",
+          name: "SAL. VALNØDDER 250G",
+          nameEn: "Salling walnuts 250 g",
+          category: "snacks",
+          quantity: 1,
+          originalPrice: 33.95,
+          discountedPrice: 33.95,
+        },
+      ],
+    }
+    const history = groceryPriceHistory([walnuts], {
+      query: "valnødder",
+      category: "all",
+      period: "all",
+    })
+    expect(history.points).toHaveLength(1)
+    expect(history.points[0]?.itemName).toContain("VALNØDDER")
+  })
+
   it("rolls milk into category spend", () => {
     const categories = groceryCategorySpend([shopping])
     expect(categories[0]?.key).toBe("milk")

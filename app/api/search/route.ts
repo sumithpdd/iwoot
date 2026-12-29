@@ -14,6 +14,10 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url)
   const query = searchParams.get("q")?.trim() || ""
   if (!query) return badRequest("q is required")
-  const result = await searchIwoot(uid, { query })
+  const result = await searchIwoot(uid, {
+    query,
+    limit: searchParams.get("limit") ? Number(searchParams.get("limit")) : undefined,
+    offset: searchParams.get("offset") ? Number(searchParams.get("offset")) : undefined,
+  })
   return NextResponse.json(result)
 }

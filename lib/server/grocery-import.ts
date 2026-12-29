@@ -10,6 +10,8 @@ import {
 } from "@/lib/server/repositories/receipts.repository"
 import {
   addProductImageReference,
+  enrichReceiptsWithCatalogueThumbs,
+  fillMissingGroceryImages,
   identifyAndStoreGroceryProduct,
   searchGroceryProducts,
   setProductThumbnail,
@@ -302,7 +304,10 @@ export async function uploadReceiptAttachment(
 }
 
 export async function listGroceryTransactions(uid: string) {
-  const receipts = (await listReceiptsByUser(uid)).filter(isShoppingReceipt)
+  const receipts = await enrichReceiptsWithCatalogueThumbs(
+    uid,
+    (await listReceiptsByUser(uid)).filter(isShoppingReceipt)
+  )
   return {
     count: receipts.length,
     receipts: receipts.map((receipt) => ({
@@ -338,7 +343,7 @@ export async function getGroceryTransaction(uid: string, receiptId: string) {
   return {
     ok: true as const,
     receipt: {
-      ...receipt,
+      ...(await enrichReceiptsWithCatalogueThumbs(uid, [receipt]))[0],
       receiptImageStatus: receipt.receiptImage
         ? "uploaded"
         : receipt.receiptImageStatus || "missing",
@@ -354,7 +359,7 @@ export async function getGroceryPurchaseHistoryForUser(
     getUserSettings(uid),
     listReceiptsByUser(uid),
   ])
-  return groceryPriceHistory(receipts, {
+  return groceryPriceHistory(await enrichReceiptsWithCatalogueThumbs(uid, receipts), {
     ...args,
     homeCurrency: settings.homeCurrency,
   })
@@ -362,6 +367,7 @@ export async function getGroceryPurchaseHistoryForUser(
 
 export {
   addProductImageReference,
+  fillMissingGroceryImages,
   searchGroceryProducts,
   setProductThumbnail,
   upsertGroceryProduct,

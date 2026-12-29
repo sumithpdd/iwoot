@@ -89,6 +89,33 @@ Phase 2 keeps production inventory unchanged until the owner approves correction
 - Production URL: https://iwoot.vercel.app. Validated runtime `4fee5ae07ae4f8b9425c6a107ab1bff96c04a4e6`; current report deploy `ce37581a5690fe001022e3b19264cc4b97ae0df8`.
 - Production data corrections, Sonos purchase-group writes, and destructive migrations wait for explicit approval. Proposed corrections are in the validation report.
 
+## Phase 2b — product research, project tags, rich notes and history
+
+Inspection date: 28 December 2026. Migration applied the same evening after approval.
+
+### Confirmed current shape
+
+- Pre-migration, product notes were a single `notes` string. 27 of 28 products had notes; none had structured tags.
+- Eleven products contained the marker `Project tag: HomeEntertainment 2027 upgrade`.
+- After apply: 27 `notesLegacySnapshot` copies, 32 structured notes, one shared tag on 11 products. `product.notes` was kept unchanged.
+- Owned Beosound A5 `RIYsMvvqU0VemrjKcdbs` records 13 April 2026, Copenhagen Airport, 8,400 DKK / £978.60, invoice AIR10654. Serial `37763776` appears in notes; the `serialNumber` field is empty. Do not copy that serial or condition onto the wanted second unit.
+- Wanted second A5 `XNqajR9fnzYyFeqdEC7b` has no images. Smart Home Sounds £899 was out of stock on 28 December 2026. Target £799. Separate £649 open-box listing is historical/unverified.
+- Sonos Sub 4 and Era 300 are still absent as product records. Do not invent allocations, serials, or purchase data.
+
+### Additive design
+
+- Collections: `notes`, `noteRevisions`, `tags`, `priceWatches`, `activityEvents`.
+- Product additive fields: `tagIds`, `notesLegacySnapshot`, `notesPreview`, `alternativeGroupId`, `catalogueImageProductId`, `catalogueImageProvenance`.
+- Price benchmarks gain retailer, SKU, stock, condition, verification, shipping, cashback, and historical flags. Sold, out-of-stock, historical, unverified, and conditional offers stay out of currently available deals.
+- After migration, the project dashboard lists products from `tagIds` and builds the research timeline from structured notes. Duplicate virtual legacy blobs are skipped once a snapshot or structured note exists.
+- `append_product_notes` still appends to `product.notes` and also creates a structured note.
+- Apply snapshots `notes` into `notesLegacySnapshot` unchanged, splits dated notes only when two or more dated headings are reliable, otherwise keeps a Legacy note with unknown event date, and converts project markers into one shared tag without duplicating slugs. HTTP/MCP still expose dry-run only.
+
+### Constraints for this phase
+
+- Deploy and the production notes/tags migration ran on 28 December 2026 after explicit approval.
+- Local Firebase is production. UI write tests against live data need the same approval.
+
 ## Constraints
 
 - Do not mutate production Firestore/Storage from this upgrade unless the user approves.

@@ -167,10 +167,21 @@ export interface BaseProduct {
   size?: string
   condition?: string
   notes?: string
+  /** Exact copy of notes before structured-note migration. Never rewritten. */
+  notesLegacySnapshot?: string
+  /** Short card preview of the latest structured or legacy note. */
+  notesPreview?: string
   /** Physical unit serial / IMEI when known */
   serialNumber?: string
   /** Free-form tags (search / filters) */
   tags?: string[]
+  /** User-scoped tag document ids */
+  tagIds?: string[]
+  /** Alternatives share a group so budgets do not add every option */
+  alternativeGroupId?: string
+  /** Wanted unit may reuse another product's catalogue photo */
+  catalogueImageProductId?: string
+  catalogueImageProvenance?: string
   /** Soft-archive without deleting history */
   archived?: boolean
   archivedAt?: string

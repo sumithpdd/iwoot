@@ -35,6 +35,21 @@ export type ResearchVisit = {
   notes?: string
 }
 
+export type PriceCondition =
+  | "brand_new"
+  | "open_box"
+  | "refurbished"
+  | "used"
+  | "unverified"
+
+export type PriceVerificationStatus =
+  | "verified"
+  | "unverified"
+  | "historical"
+  | "conditional"
+
+export type PriceStockStatus = "in_stock" | "out_of_stock" | "unknown" | "preorder"
+
 export type PriceBenchmark = {
   id: string
   /** What the price is for (e.g. "13-inch iPad Pro 1TB nano-texture") */
@@ -49,6 +64,20 @@ export type PriceBenchmark = {
   notes?: string
   /** Exact config / SKU you care about */
   specification?: string
+  retailer?: string
+  sku?: string
+  variant?: string
+  shipping?: number | null
+  discountCode?: string
+  cashback?: number | null
+  finalVerifiedPrice?: number | null
+  stockStatus?: PriceStockStatus
+  condition?: PriceCondition
+  warranty?: string
+  offerExpiry?: string
+  source?: string
+  verificationStatus?: PriceVerificationStatus
+  historical?: boolean
 }
 
 export type ResearchLink = {

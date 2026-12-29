@@ -88,6 +88,7 @@ export interface Receipt {
   receiptImageStatus?: "missing" | "uploaded"
   paymentMethod?: string
   notes?: string
+  tagIds?: string[]
   kind?: ReceiptKind
   schemaVersion?: number
   originalCurrency?: string

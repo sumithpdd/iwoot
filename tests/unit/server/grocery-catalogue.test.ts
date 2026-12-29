@@ -22,23 +22,30 @@ vi.mock("@/lib/server/ai/grocery-product-identify", () => ({
   identifyGroceryProduct: vi.fn(),
 }))
 
+vi.mock("@/lib/server/grocery-image-discovery", () => ({
+  discoverGroceryProductImage: vi.fn(),
+}))
+
 vi.mock("@/lib/server/repositories/receipts.repository", () => ({
   listReceiptsByUser: vi.fn().mockResolvedValue([]),
   updateReceiptDoc: vi.fn(),
 }))
 
 import {
+  createGroceryProductDoc,
   findGroceryProductByKey,
   getGroceryProductById,
   listGroceryProductsByUser,
   updateGroceryProductDoc,
 } from "@/lib/server/repositories/grocery-products.repository"
-import { listReceiptsByUser } from "@/lib/server/repositories/receipts.repository"
+import { listReceiptsByUser, updateReceiptDoc } from "@/lib/server/repositories/receipts.repository"
 import { importUserAssetFromUrl } from "@/lib/server/resale/product-media"
 import {
   addProductImageReference,
+  fillMissingGroceryImages,
   searchGroceryProducts,
 } from "@/lib/server/grocery-catalogue"
+import { discoverGroceryProductImage } from "@/lib/server/grocery-image-discovery"
 
 describe("grocery catalogue", () => {
   beforeEach(() => {
@@ -112,5 +119,58 @@ describe("grocery catalogue", () => {
         imageUrl: "https://example.com/x.jpg",
       })
     ).resolves.toEqual({ ok: false, error: "Grocery product not found" })
+  })
+
+  it("stores a representative thumbnail for a catalogue product that has none", async () => {
+    vi.mocked(listGroceryProductsByUser).mockImplementation(async () => {
+      const filled = vi.mocked(discoverGroceryProductImage).mock.calls.length > 0
+      return [
+        {
+          id: "gp1",
+          userId: "u1",
+          schemaVersion: 1,
+          key: "g:sal-valnødder-250g",
+          name: "SAL. VALNØDDER 250G",
+          nameEn: "Salling walnuts 250 g",
+          thumbnailUrl: filled ? "https://storage.example/walnuts-thumb.jpg" : undefined,
+        },
+      ]
+    })
+    vi.mocked(getGroceryProductById).mockResolvedValue({
+      id: "gp1",
+      userId: "u1",
+      schemaVersion: 1,
+      key: "g:sal-valnødder-250g",
+      name: "SAL. VALNØDDER 250G",
+      imageReferences: [],
+    })
+    vi.mocked(discoverGroceryProductImage).mockResolvedValue({
+      imageUrl: "https://upload.wikimedia.org/wikipedia/commons/b/b2/Walnuts.jpg",
+      source: "wikimedia_commons",
+      sourceUrl: "https://upload.wikimedia.org/wikipedia/commons/b/b2/Walnuts.jpg",
+      matchType: "representative",
+      confidence: 0.45,
+    })
+    vi.mocked(importUserAssetFromUrl).mockResolvedValue({
+      ok: true,
+      url: "https://storage.example/walnuts.jpg",
+      thumbnailUrl: "https://storage.example/walnuts-thumb.jpg",
+      mimeType: "image/jpeg",
+      checksum: "abc",
+      sizeBytes: 10,
+      storagePath: "users/u1/products/gp1/images/walnuts.jpg",
+      sourceUrl: "https://upload.wikimedia.org/wikipedia/commons/b/b2/Walnuts.jpg",
+    })
+
+    const result = await fillMissingGroceryImages("u1", { limit: 1 })
+    expect(result.processed).toBe(1)
+    expect(result.results[0]).toMatchObject({
+      stored: true,
+      matchType: "representative",
+    })
+    expect(result.remaining).toBe(0)
+    expect(createGroceryProductDoc).not.toHaveBeenCalled()
+    expect(findGroceryProductByKey).not.toHaveBeenCalled()
+    expect(updateReceiptDoc).not.toHaveBeenCalled()
   })
 })

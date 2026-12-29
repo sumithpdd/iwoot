@@ -604,6 +604,11 @@ export function buildInventoryChatTools(uid: string) {
         specification: z.string().optional(),
         notes: z.string().optional(),
         lastCheckedIso: z.string().optional(),
+        stockStatus: z.enum(["in_stock", "out_of_stock", "unknown", "preorder"]).optional(),
+        condition: z.enum(["brand_new", "open_box", "refurbished", "used", "unverified"]).optional(),
+        verificationStatus: z.enum(["verified", "unverified", "historical", "conditional"]).optional(),
+        historical: z.boolean().optional(),
+        retailer: z.string().optional(),
       }),
       execute: async (args) => h.add_price_benchmark(args),
     }),
@@ -781,6 +786,7 @@ export function buildInventoryChatTools(uid: string) {
       inputSchema: z.object({
         query: z.string(),
         limit: z.number().int().positive().max(100).optional(),
+        offset: z.number().int().nonnegative().optional(),
       }),
       execute: async (args) => h.search_iwoot(args),
     }),
@@ -896,6 +902,16 @@ export function buildInventoryChatTools(uid: string) {
       execute: async (args) => h.set_product_thumbnail(args),
     }),
 
+    fill_missing_grocery_images: tool({
+      description:
+        "Backfill reusable grocery catalogue images and receipt thumbnails. Unconfirmed packaging is stored as representative.",
+      inputSchema: z.object({
+        limit: z.number().optional(),
+        productId: z.string().optional(),
+      }),
+      execute: async (args) => h.fill_missing_grocery_images(args),
+    }),
+
     get_grocery_purchase_history: tool({
       description: "Purchase history for a grocery item, including receipt references.",
       inputSchema: z.object({
@@ -950,6 +966,163 @@ export function buildInventoryChatTools(uid: string) {
       description: "Product purchase date, warranty, and history events.",
       inputSchema: z.object({ productId: z.string() }),
       execute: async (args) => h.get_product_history(args),
+    }),
+
+    create_note: tool({
+      description: "Create a structured Markdown note.",
+      inputSchema: z.object({
+        title: z.string(),
+        bodyMarkdown: z.string(),
+        entityType: z.enum(["product", "want_basket", "receipt", "purchase_group", "research", "project"]),
+        entityId: z.string(),
+        noteType: z.string().optional(),
+        eventDate: z.string().nullable().optional(),
+      }),
+      execute: async (args) => h.create_note({ ...args, sourceType: "gemini" } as never),
+    }),
+    list_notes: tool({
+      description: "List structured notes.",
+      inputSchema: z.object({
+        entityType: z.string().optional(),
+        entityId: z.string().optional(),
+        query: z.string().optional(),
+      }),
+      execute: async (args) => h.list_notes(args as never),
+    }),
+    get_note: tool({
+      description: "Get one structured note.",
+      inputSchema: z.object({ noteId: z.string() }),
+      execute: async (args) => h.get_note(args),
+    }),
+    update_note: tool({
+      description: "Update a structured note and keep a revision.",
+      inputSchema: z.object({
+        noteId: z.string(),
+        title: z.string().optional(),
+        bodyMarkdown: z.string().optional(),
+      }),
+      execute: async (args) => h.update_note(args as never),
+    }),
+    get_note_history: tool({
+      description: "Note revision history.",
+      inputSchema: z.object({ noteId: z.string() }),
+      execute: async (args) => h.get_note_history(args),
+    }),
+    restore_note_revision: tool({
+      description: "Restore a note revision.",
+      inputSchema: z.object({
+        noteId: z.string(),
+        revisionNumber: z.number(),
+      }),
+      execute: async (args) => h.restore_note_revision(args),
+    }),
+    search_notes: tool({
+      description: "Search structured notes.",
+      inputSchema: z.object({ query: z.string() }),
+      execute: async (args) => h.search_notes(args),
+    }),
+    create_tag: tool({
+      description: "Create a reusable tag.",
+      inputSchema: z.object({
+        displayName: z.string(),
+        colour: z.string().optional(),
+        description: z.string().optional(),
+      }),
+      execute: async (args) => h.create_tag(args),
+    }),
+    list_tags: tool({
+      description: "List tags.",
+      inputSchema: z.object({}),
+      execute: async () => h.list_tags(),
+    }),
+    assign_tag: tool({
+      description: "Assign a tag.",
+      inputSchema: z.object({
+        tagId: z.string(),
+        targetType: z.enum(["product", "want_basket", "note", "research", "purchase_group", "receipt"]),
+        targetId: z.string(),
+      }),
+      execute: async (args) => h.assign_tag(args),
+    }),
+    remove_tag: tool({
+      description: "Remove a tag assignment.",
+      inputSchema: z.object({
+        tagId: z.string(),
+        targetType: z.enum(["product", "want_basket", "note", "research", "purchase_group", "receipt"]),
+        targetId: z.string(),
+      }),
+      execute: async (args) => h.remove_tag(args),
+    }),
+    search_by_tag: tool({
+      description: "Search by tag.",
+      inputSchema: z.object({
+        tagId: z.string().optional(),
+        query: z.string().optional(),
+      }),
+      execute: async (args) => h.search_by_tag(args),
+    }),
+    get_project_overview: tool({
+      description: "Project dashboard for a tag. Alternatives are not double-counted.",
+      inputSchema: z.object({
+        tagId: z.string().optional(),
+        query: z.string().optional(),
+      }),
+      execute: async (args) => h.get_project_overview(args),
+    }),
+    get_research_timeline: tool({
+      description: "Research timeline for a product or project.",
+      inputSchema: z.object({
+        query: z.string().optional(),
+        productId: z.string().optional(),
+        tagId: z.string().optional(),
+      }),
+      execute: async (args) => h.get_research_timeline(args),
+    }),
+    list_price_history: tool({
+      description: "Price history split into available vs historical/out of stock.",
+      inputSchema: z.object({
+        productId: z.string().optional(),
+        query: z.string().optional(),
+      }),
+      execute: async (args) => h.list_price_history(args),
+    }),
+    record_stock_status: tool({
+      description: "Record stock status on a benchmark.",
+      inputSchema: z.object({
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        stockStatus: z.enum(["in_stock", "out_of_stock", "unknown", "preorder"]),
+      }),
+      execute: async (args) => h.record_stock_status(args),
+    }),
+    create_price_watch: tool({
+      description: "Create a price or restock watch.",
+      inputSchema: z.object({
+        productId: z.string().optional(),
+        query: z.string().optional(),
+        targetPrice: z.number().optional(),
+        restockNotificationRequested: z.boolean().optional(),
+        kind: z.enum(["user_requested", "iwoot_managed"]).optional(),
+      }),
+      execute: async (args) => h.create_price_watch(args),
+    }),
+    list_price_watches: tool({
+      description: "List price watches.",
+      inputSchema: z.object({ productId: z.string().optional() }),
+      execute: async (args) => h.list_price_watches(args),
+    }),
+    reuse_catalogue_product_image: tool({
+      description: "Reuse a catalogue photo without copying serial or condition.",
+      inputSchema: z.object({
+        targetProductId: z.string(),
+        sourceProductId: z.string(),
+      }),
+      execute: async (args) => h.reuse_catalogue_product_image(args),
+    }),
+    notes_migration_dry_run: tool({
+      description: "Read-only notes and project-tag migration preview.",
+      inputSchema: z.object({}),
+      execute: async () => h.notes_migration_dry_run(),
     }),
   }
 }

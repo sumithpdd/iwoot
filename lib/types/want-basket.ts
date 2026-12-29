@@ -24,6 +24,7 @@ export type WantBasket = {
   researchLinks?: ResearchLink[]
   buyingPlanSteps?: BuyingPlanStep[]
   researchSummary?: string
+  tagIds?: string[]
   createdAt?: string
   updatedAt?: string
 }

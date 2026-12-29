@@ -7,17 +7,19 @@ import { isShoppingReceipt } from "@/lib/types/receipt"
 import { isExternalImageUrl } from "@/lib/utils/product-thumbnail"
 import { normalizeProductImages } from "@/lib/utils/product-images"
 import { groceryPriceHistory } from "@/lib/utils/grocery-history"
+import { notesMigrationDryRun } from "@/lib/server/notes-migration"
 
 /**
  * Read-only inventory of records that may need remediation.
  * Never writes. Production apply requires explicit user approval.
  */
 export async function migrationDryRun(uid: string) {
-  const [audit, products, receipts, groceryProducts] = await Promise.all([
+  const [audit, products, receipts, groceryProducts, notesMigration] = await Promise.all([
     catalogueAudit(uid, { dryRun: true }),
     listProductsByUser(uid),
     listReceiptsByUser(uid),
     listGroceryProductsByUser(uid),
+    notesMigrationDryRun(uid),
   ])
 
   const externalImages = products.flatMap((p) =>
@@ -83,5 +85,6 @@ export async function migrationDryRun(uid: string) {
     missingSonosHints,
     auditSummary: audit.summary,
     note: "No data was changed. Do not auto-create missing Sonos products without invoice evidence.",
+    notesMigration,
   }
 }

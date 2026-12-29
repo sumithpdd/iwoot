@@ -23,7 +23,8 @@ export async function GET(request: Request) {
 
   const { searchParams } = new URL(request.url)
   const query = searchParams.get("q")?.trim() || undefined
-  const category = searchParams.get("category")?.trim() || undefined
+  const categoryRaw = searchParams.get("category")?.trim() || undefined
+  const category = categoryRaw && categoryRaw.toLowerCase() !== "all" ? categoryRaw : undefined
   const periodRaw = searchParams.get("period")?.trim() || "all"
   if (!PERIODS.includes(periodRaw as GroceryPeriod)) {
     return badRequest("Invalid period")

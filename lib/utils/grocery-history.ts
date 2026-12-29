@@ -249,7 +249,11 @@ export function groceryPriceHistory(
   } = {}
 ): GroceryHistoryResult {
   const period = options.period ?? "all"
-  const query = (options.query || options.category || "").trim()
+  const category =
+    options.category && options.category.trim().toLowerCase() !== "all"
+      ? options.category
+      : undefined
+  const query = (options.query || "").trim()
   const homeCurrency = options.homeCurrency || "GBP"
   const points: GroceryPricePoint[] = []
 
@@ -257,7 +261,7 @@ export function groceryPriceHistory(
     if (!dateInPeriod(receipt.receiptDate, period, options.now)) continue
     for (const item of receipt.items || []) {
       const point = toPricePoint(receipt, item)
-      if (options.category && point.category !== normalizeGroceryCategory(options.category)) {
+      if (category && point.category !== normalizeGroceryCategory(category)) {
         continue
       }
       if (query && !matchesQuery(point, query)) continue

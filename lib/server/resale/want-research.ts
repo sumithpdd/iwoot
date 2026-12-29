@@ -392,6 +392,20 @@ export async function addPriceBenchmark(
     specification?: string
     notes?: string
     lastCheckedIso?: string
+    retailer?: string
+    sku?: string
+    variant?: string
+    shipping?: number | null
+    discountCode?: string
+    cashback?: number | null
+    finalVerifiedPrice?: number | null
+    stockStatus?: PriceBenchmark["stockStatus"]
+    condition?: PriceBenchmark["condition"]
+    warranty?: string
+    offerExpiry?: string
+    source?: string
+    verificationStatus?: PriceBenchmark["verificationStatus"]
+    historical?: boolean
   }
 ) {
   const target = await resolveTarget(uid, input.query, input.target || "product")
@@ -414,12 +428,27 @@ export async function addPriceBenchmark(
     lastCheckedIso: input.lastCheckedIso || new Date().toISOString().slice(0, 10),
     notes: input.notes?.trim(),
     specification: input.specification?.trim(),
+    retailer: input.retailer?.trim(),
+    sku: input.sku?.trim(),
+    variant: input.variant?.trim(),
+    shipping: input.shipping ?? null,
+    discountCode: input.discountCode?.trim(),
+    cashback: input.cashback ?? null,
+    finalVerifiedPrice: input.finalVerifiedPrice ?? null,
+    stockStatus: input.stockStatus,
+    condition: input.condition,
+    warranty: input.warranty?.trim(),
+    offerExpiry: input.offerExpiry,
+    source: input.source?.trim(),
+    verificationStatus: input.verificationStatus,
+    historical: input.historical,
   }
 
   if (target.kind === "product") {
     const list = [...(target.product.priceBenchmarks || []), row]
     await updateProductDoc(target.product.id!, { priceBenchmarks: list })
-    if (row.priceGbp != null) {
+    const { isCurrentlyAvailableDeal } = await import("@/lib/utils/price-availability")
+    if (row.priceGbp != null && isCurrentlyAvailableDeal(row)) {
       await updateProductDoc(target.product.id!, { currentPrice: row.priceGbp })
     }
     return { ok: true as const, target: "product", id: target.product.id, benchmark: row }
@@ -540,9 +569,19 @@ export async function getWantDetails(uid: string, query: string) {
   }
   const product = target.product
   const uploadedImages = normalizeProductImages(product.images)
+  const { cheapestAvailableDeal, isCurrentlyAvailableDeal } = await import(
+    "@/lib/utils/price-availability"
+  )
+  const benchmarks = product.priceBenchmarks || []
   return {
     ok: true as const,
     kind: "product" as const,
+    priceAvailability: {
+      cheapestCurrentlyAvailable: cheapestAvailableDeal(benchmarks),
+      currentlyAvailable: benchmarks.filter(isCurrentlyAvailableDeal),
+      historicalOrUnavailable: benchmarks.filter((row) => !isCurrentlyAvailableDeal(row)),
+      note: "Out-of-stock, historical, and unverified offers are not currently available deals.",
+    },
     media: {
       uploadedImageCount: uploadedImages.length,
       uploadedImageTags: uploadedImages.flatMap((im) => im.tags || []).slice(0, 20),
@@ -665,6 +704,20 @@ export async function appendProductNotes(
   const prev = String(product.notes || "").trim()
   const next = prev ? `${prev}\n\n${input.notes.trim()}` : input.notes.trim()
   await updateProductDoc(product.id!, { notes: next })
+  try {
+    const { createNote } = await import("@/lib/server/resale/notes")
+    await createNote(uid, {
+      title: "Appended product note",
+      bodyMarkdown: input.notes.trim(),
+      entityType: "product",
+      entityId: product.id!,
+      noteType: "general",
+      sourceType: "mcp",
+      eventDateUnknown: true,
+    })
+  } catch {
+    // Structured notes are additive; the legacy string append already succeeded.
+  }
   return { ok: true as const, productId: product.id }
 }
 

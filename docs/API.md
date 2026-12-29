@@ -26,13 +26,25 @@ Server ignores client-supplied `userId`.
 | GET | `/api/receipts/by-product/[productId]` | |
 | GET/PATCH | `/api/settings` | Home currency (default `GBP`) |
 | GET | `/api/groceries` | Shopping receipts plus weekly / category / item spend and shop visits |
-| GET | `/api/groceries/history` | `q`, `category`, `period` (`all`, `this_week`, `last_week`, `this_month`, `last_month`). `q` matches Danish till text and English names, including walnuts/valnødder |
+| GET | `/api/groceries/history` | `q`, `category`, `period` (`all`, `this_week`, `last_week`, `this_month`, `last_month`). `category=all` is ignored. `q` matches Danish till text and English names, including walnuts/valnødder |
 | GET/POST | `/api/groceries/products` | Reusable grocery catalogue. Search with `q`. Products store brand, barcode, pack size, localised names, thumbnail, and image references |
 | GET/PATCH | `/api/groceries/products/[id]` | Owner-only catalogue product; PATCH can set thumbnail or attach an image URL |
+| POST | `/api/groceries/products/images` | Backfill missing catalogue images and receipt thumbnails. JSON `{ limit?, productId? }`. Barcode matches are `exact`; otherwise images are `representative` |
 | POST | `/api/groceries/import` | Idempotent grocery import. JSON or multipart `file` + `payload`. Same shop and receipt number returns the existing transaction. Receipt image stays `missing` until bytes are stored |
 | POST | `/api/groceries/receipts/[id]/attachment` | Store the original receipt image and mark `receiptImageStatus=uploaded` only after Storage succeeds |
-| GET | `/api/audit` | Dry-run catalogue audit. `?migration=1` returns the read-only migration report |
-| GET | `/api/search` | `q` — unified `search_iwoot` |
+| GET | `/api/audit` | Dry-run catalogue audit. `?migration=1` or `?notes=1` returns the read-only migration report, including notes/tags preview |
+| GET | `/api/search` | `q`, optional `limit` and `offset` — unified `search_iwoot` with pagination |
+| GET/POST | `/api/notes` | Structured notes. GET filters by `entityType`, `entityId`, `q`, `order` |
+| GET/PATCH | `/api/notes/[id]` | Owner-only note read/update. Updates keep a revision |
+| GET/POST | `/api/notes/[id]/history` | Revision diffs; POST `{ revisionNumber }` restores |
+| GET/POST | `/api/tags` | User-scoped reusable tags |
+| PATCH | `/api/tags/[id]` | Rename, recolour, or `{ mergeIntoTagId }` |
+| GET/POST | `/api/tags/assign` | Search by tag; POST assign/remove |
+| GET | `/api/projects` | Project overview for `tagId` or `q`. Includes budget, alternatives, outstanding tasks, documents, decisions, and research timeline. `timeline=1` returns research timeline |
+| GET/POST | `/api/price-watches` | Price and restock watches. `kind=user_requested` is distinct from `iwoot_managed` |
+| GET/POST | `/api/products/[id]/price-research` | Available vs sold, historical, unverified, conditional, or out-of-stock benchmarks; POST records stock status |
+| POST | `/api/products/[id]/catalogue-image` | Reuse another product's catalogue photo with provenance. Does not copy serial or condition |
+| GET | `/api/activity` | Immutable activity events. Optional `entityId` |
 | GET/POST | `/api/stores`, `/api/brands` | |
 | PATCH/DELETE | `/api/stores/[id]`, `/api/brands/[id]` | |
 | GET/POST | `/api/want-baskets` | |

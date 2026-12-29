@@ -87,12 +87,40 @@ export default function GroceryDashboard({
     try {
       const data = await GroceryService.getHistory(getToken, {
         q: itemQuery,
-        category: category || undefined,
+        category: category === "all" ? undefined : category,
         period,
       })
       setHistory(data)
     } catch (error: unknown) {
       const msg = error instanceof Error ? error.message : "Could not load history"
+      toast({ title: "Error", description: msg, variant: "destructive" })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const fillImages = async () => {
+    setBusy(true)
+    try {
+      let remaining = Number.POSITIVE_INFINITY
+      for (let step = 0; step < 20; step += 1) {
+        const result = await GroceryService.fillMissingImages(getToken, { limit: 6 })
+        if (result.remaining === 0 || result.remaining >= remaining || result.processed === 0) {
+          remaining = result.remaining
+          break
+        }
+        remaining = result.remaining
+      }
+      onChanged()
+      toast({
+        title: remaining === 0 ? "Grocery images updated" : "Grocery image fill paused",
+        description:
+          remaining === 0
+            ? "Catalogue and receipt thumbnails are in place."
+            : `${remaining} catalogue products still have no thumbnail.`,
+      })
+    } catch (error: unknown) {
+      const msg = error instanceof Error ? error.message : "Could not update grocery images"
       toast({ title: "Error", description: msg, variant: "destructive" })
     } finally {
       setBusy(false)
@@ -294,6 +322,9 @@ export default function GroceryDashboard({
             </Select>
             <Button variant="outline" onClick={() => void loadHistory()} disabled={busy}>
               Refresh history
+            </Button>
+            <Button variant="outline" onClick={() => void fillImages()} disabled={busy}>
+              Add missing images
             </Button>
           </div>
           <div className="overflow-x-auto">

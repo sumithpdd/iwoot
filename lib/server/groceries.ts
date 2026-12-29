@@ -20,6 +20,7 @@ import type { UserSettings } from "@/lib/types/user-settings"
 import { convertAmount, normalizeCurrencyCode, roundMoney } from "@/lib/utils/currency"
 import { toMinorUnits } from "@/lib/utils/money-minor"
 import { groceryProductKey, groceryReceiptFingerprint } from "@/lib/utils/grocery-product-key"
+import { enrichReceiptsWithCatalogueThumbs } from "@/lib/server/grocery-catalogue"
 import { parseEuropeanDecimal } from "@/lib/utils/european-decimal"
 import {
   grocerySearchNeedles,
@@ -253,7 +254,10 @@ export async function groceryOverview(uid: string) {
     listReceiptsByUser(uid),
     listStoresByUser(uid),
   ])
-  const shopping = receipts.filter(isShoppingReceipt)
+  const shopping = await enrichReceiptsWithCatalogueThumbs(
+    uid,
+    receipts.filter(isShoppingReceipt)
+  )
   return {
     homeCurrency: settings.homeCurrency,
     receipts: shopping,
@@ -289,7 +293,7 @@ export async function groceryHistoryForUser(
     getUserSettings(uid),
     listReceiptsByUser(uid),
   ])
-  return groceryPriceHistory(receipts, {
+  return groceryPriceHistory(await enrichReceiptsWithCatalogueThumbs(uid, receipts), {
     ...options,
     homeCurrency: settings.homeCurrency,
   })

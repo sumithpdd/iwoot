@@ -31,6 +31,12 @@ export function sanitizeProductHtml(html: string): string {
       "span",
       "div",
       "hr",
+      "table",
+      "thead",
+      "tbody",
+      "tr",
+      "th",
+      "td",
     ],
     ALLOWED_ATTR: ["href", "target", "rel", "class"],
   })

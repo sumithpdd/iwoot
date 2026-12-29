@@ -1,5 +1,23 @@
 # Changelog
 
+## 2026-12-28 — Product research, tags, structured notes
+
+- Structured notes with Markdown, revisions, restore, pin/archive, and a spacious product-details notes workspace.
+- User-scoped project tags and a project dashboard that does not double-count alternative products.
+- Price benchmarks record stock, condition, and verification. Out-of-stock, sold, historical, unverified, and conditional offers are not current deals.
+- Project dashboard shows current/target prices, outstanding tasks, decisions, documents, and a research timeline from existing notes.
+- MCP `0.7.0` adds notes, tags, project, price-watch, and catalogue-image reuse tools. `append_product_notes` stays compatible.
+- Notes/tags migration applied after approval: 27 legacy snapshots, 32 structured notes, one `HomeEntertainment 2027 upgrade` tag on 11 products. `product.notes` was kept unchanged.
+- Production MCP recovered after Markdown sanitizer imports were kept off the server notes path.
+- Project dashboard latest decisions read `Decision:` lines from structured notes. User-requested restock alerts attach to the wanted product, not the owned unit.
+
+## 2026-12-28 — Grocery image backfill, MCP 0.6.1
+
+- Missing grocery catalogue images and receipt-line thumbnails can be filled from barcode lookups or labelled representative Commons/Open Facts photos.
+- Juice flavour, gluten-free pasta brand, and Libero variant stay unconfirmed; those products get representative images only.
+- Grocery history `category=all` no longer hides snacks such as valnødder.
+- MCP server `0.6.1` adds `fill_missing_grocery_images`. Refresh the ChatGPT custom app after deploy.
+
 ## 2026-12-28 — Grocery catalogue, receipt import, MCP 0.6.0
 
 - Reusable `groceryProducts` catalogue with localised names, brand, barcode, pack size, thumbnails, and image references stored separately from grocery transactions.

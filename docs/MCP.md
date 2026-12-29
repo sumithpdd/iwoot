@@ -93,7 +93,15 @@ Also accepted: Firebase ID token as Bearer (full read+write for that user), or `
 | `record_live_listing` | Save live ad URL + £ ask |
 | `update_listing_status` | not_listed / selling / sold |
 | `update_have_disposition` | kept / selling / sold / gifted / recycled |
-| `append_product_notes` | Append notes |
+| `append_product_notes` | Append notes (legacy string plus structured note) |
+| `create_note` / `list_notes` / `get_note` / `update_note` | Structured Markdown notes |
+| `get_note_history` / `restore_note_revision` / `search_notes` | Revisions and search |
+| `create_tag` / `list_tags` / `assign_tag` / `remove_tag` / `search_by_tag` | Project tags |
+| `get_project_overview` / `get_research_timeline` | Project dashboard |
+| `list_price_history` / `record_stock_status` | Available vs historical prices |
+| `create_price_watch` / `list_price_watches` | Restock and price watches |
+| `reuse_catalogue_product_image` | Catalogue photo reuse with provenance |
+| `notes_migration_dry_run` | Read-only notes migration preview |
 
 ### Buying research (want)
 
@@ -133,6 +141,7 @@ Also accepted: Firebase ID token as Bearer (full read+write for that user), or `
 | `upload_receipt_attachment` | Store the original receipt image on an existing grocery transaction |
 | `search_grocery_products` / `upsert_grocery_product` | Reusable grocery catalogue |
 | `add_product_image_reference` / `set_product_thumbnail` | Exact vs representative grocery images, stored separately from transactions |
+| `fill_missing_grocery_images` | Backfill missing catalogue images and receipt thumbnails |
 | `parse_grocery_receipt` | Read a receipt photo; infer items, English names, prices, FX |
 | `list_store_visits` | Central shop names, visits, and spend |
 | `search_iwoot` | Unified search; grocery questions return grocery hits |

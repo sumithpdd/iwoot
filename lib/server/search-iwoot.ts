@@ -3,6 +3,9 @@ import { listProductsByUser } from "@/lib/server/repositories/products.repositor
 import { listReceiptsByUser } from "@/lib/server/repositories/receipts.repository"
 import { listStoresByUser } from "@/lib/server/repositories/stores.repository"
 import { listBrandsByUser } from "@/lib/server/repositories/brands.repository"
+import { listNotesByUser } from "@/lib/server/repositories/notes.repository"
+import { listTagsByUser } from "@/lib/server/repositories/tags.repository"
+import { enrichReceiptsWithCatalogueThumbs } from "@/lib/server/grocery-catalogue"
 import {
   groceryPriceHistory,
   receiptMatchesGroceryQuery,
@@ -22,6 +25,9 @@ export type IwootEntityType =
   | "research"
   | "listing"
   | "note"
+  | "tag"
+  | "specification"
+  | "purchase"
 
 export interface IwootSearchHit {
   entityType: IwootEntityType
@@ -48,14 +54,22 @@ function groceryIntent(query: string, entityTypes?: IwootEntityType[]): boolean 
 }
 
 function productHay(p: Product): string {
+  const specs = p.specifications
+    ? Object.entries(p.specifications)
+        .map(([k, v]) => `${k} ${v}`)
+        .join(" ")
+    : ""
   return [
     p.name,
     p.brand,
     p.model,
     p.sku,
     p.notes,
+    p.notesPreview,
     htmlToPlainText(p.description || ""),
+    specs,
     p.type === "have" ? (p as HaveProduct).purchaseLocation : "",
+    p.type === "have" ? (p as HaveProduct).warrantyExpiry : "",
   ]
     .filter(Boolean)
     .join(" ")
@@ -68,11 +82,13 @@ export async function searchIwoot(
     query: string
     entityTypes?: IwootEntityType[]
     limit?: number
+    offset?: number
   }
 ) {
   const query = input.query.trim()
   if (!query) return { ok: false as const, error: "query is required" }
   const limit = Math.min(Math.max(input.limit ?? 40, 1), 100)
+  const offset = Math.max(input.offset ?? 0, 0)
   const groceryOnly = groceryIntent(query, input.entityTypes)
   const types = new Set(
     input.entityTypes?.length
@@ -91,20 +107,27 @@ export async function searchIwoot(
             "research",
             "listing",
             "note",
+            "tag",
+            "specification",
+            "purchase",
           ] as IwootEntityType[])
   )
 
   const hits: IwootSearchHit[] = []
-  const [products, receipts, stores, brands] = await Promise.all([
+  const [products, receipts, stores, brands, notes, tags] = await Promise.all([
     listProductsByUser(uid),
-    listReceiptsByUser(uid),
+    listReceiptsByUser(uid).then((rows) => enrichReceiptsWithCatalogueThumbs(uid, rows)),
     listStoresByUser(uid),
     listBrandsByUser(uid),
+    listNotesByUser(uid).catch(() => []),
+    listTagsByUser(uid).catch(() => []),
   ])
+  const q = query.toLowerCase()
 
   if (!groceryOnly) {
     for (const p of products) {
-      if (!productHay(p).includes(query.toLowerCase()) && !query.toLowerCase().split(/\s+/).every((t) => productHay(p).includes(t))) {
+      const hay = productHay(p)
+      if (!hay.includes(q) && !q.split(/\s+/).every((t) => hay.includes(t))) {
         continue
       }
       if (p.type === "have" && types.has("have")) {
@@ -132,7 +155,7 @@ export async function searchIwoot(
         })
       }
       if (types.has("warranty") && p.type === "have" && p.warrantyExpiry) {
-        if (`${p.brand} ${p.name} warranty`.toLowerCase().includes(query.toLowerCase()) || query.toLowerCase().includes("warranty")) {
+        if (`${p.brand} ${p.name} warranty`.toLowerCase().includes(q) || q.includes("warranty")) {
           hits.push({
             entityType: "warranty",
             id: p.id!,
@@ -157,7 +180,7 @@ export async function searchIwoot(
           source: p.id!,
         })
       }
-      if (types.has("note") && p.notes?.toLowerCase().includes(query.toLowerCase())) {
+      if (types.has("note") && p.notes?.toLowerCase().includes(q)) {
         hits.push({
           entityType: "note",
           id: p.id!,
@@ -169,21 +192,95 @@ export async function searchIwoot(
           source: p.id!,
         })
       }
+      if (types.has("purchase") && p.type === "have") {
+        hits.push({
+          entityType: "purchase",
+          id: p.id!,
+          title: `${p.brand} ${p.name} purchase`,
+          evidence: p.purchaseLocation || p.receiptId || "purchase",
+          date: p.dateUnknown ? null : p.date || null,
+          amount: p.priceBoughtUnknown ? null : p.priceBought,
+          currency: "GBP",
+          source: p.receiptId ?? p.id!,
+        })
+      }
+      if (types.has("specification") && p.specifications) {
+        const specHay = Object.entries(p.specifications)
+          .map(([k, v]) => `${k} ${v}`)
+          .join(" ")
+          .toLowerCase()
+        if (specHay.includes(q)) {
+          hits.push({
+            entityType: "specification",
+            id: p.id!,
+            title: `${p.brand} ${p.name} specifications`,
+            evidence: specHay.slice(0, 180),
+            date: p.updatedAt ?? null,
+            amount: null,
+            currency: null,
+            source: p.id!,
+          })
+        }
+      }
       if (
         types.has("research") &&
-        p.type === "want" &&
-        (p.researchSummary || "").toLowerCase().includes(query.toLowerCase())
+        ((p.researchSummary || "").toLowerCase().includes(q) ||
+          (p.researchLinks || []).some(
+            (link) =>
+              link.label.toLowerCase().includes(q) || link.url.toLowerCase().includes(q)
+          ))
       ) {
         hits.push({
           entityType: "research",
           id: p.id!,
           title: `${p.brand} ${p.name}`,
-          evidence: (p.researchSummary || "").slice(0, 180),
+          evidence: (p.researchSummary || p.researchLinks?.[0]?.label || "").slice(0, 180),
           date: p.updatedAt ?? null,
           amount: null,
           currency: null,
           source: p.id!,
         })
+      }
+    }
+
+    if (types.has("note")) {
+      for (const note of notes) {
+        if (
+          note.title.toLowerCase().includes(q) ||
+          note.bodyMarkdown.toLowerCase().includes(q)
+        ) {
+          hits.push({
+            entityType: "note",
+            id: note.id!,
+            title: note.title,
+            evidence: note.bodyMarkdown.slice(0, 180),
+            date: note.eventDate || note.createdAt || null,
+            amount: null,
+            currency: null,
+            source: note.entityId,
+          })
+        }
+      }
+    }
+
+    if (types.has("tag")) {
+      for (const tag of tags) {
+        if (
+          tag.displayName.toLowerCase().includes(q) ||
+          tag.slug.includes(q) ||
+          (tag.description || "").toLowerCase().includes(q)
+        ) {
+          hits.push({
+            entityType: "tag",
+            id: tag.id!,
+            title: tag.displayName,
+            evidence: tag.description || tag.slug,
+            date: tag.updatedAt ?? null,
+            amount: null,
+            currency: null,
+            source: tag.id!,
+          })
+        }
       }
     }
   }
@@ -224,7 +321,7 @@ export async function searchIwoot(
 
   if (types.has("store")) {
     for (const store of stores) {
-      if (store.name.toLowerCase().includes(query.toLowerCase())) {
+      if (store.name.toLowerCase().includes(q)) {
         hits.push({
           entityType: "store",
           id: store.id!,
@@ -241,7 +338,7 @@ export async function searchIwoot(
 
   if (!groceryOnly && types.has("brand")) {
     for (const brand of brands) {
-      if (brand.name.toLowerCase().includes(query.toLowerCase())) {
+      if (brand.name.toLowerCase().includes(q)) {
         hits.push({
           entityType: "brand",
           id: brand.id!,
@@ -260,8 +357,10 @@ export async function searchIwoot(
     ok: true as const,
     query,
     groceryIntent: groceryOnly,
-    count: Math.min(hits.length, limit),
+    count: Math.min(Math.max(hits.length - offset, 0), limit),
     totalMatched: hits.length,
-    hits: hits.slice(0, limit),
+    offset,
+    limit,
+    hits: hits.slice(offset, offset + limit),
   }
 }

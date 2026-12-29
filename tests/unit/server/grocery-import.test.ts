@@ -22,6 +22,8 @@ vi.mock("@/lib/server/grocery-catalogue", () => ({
   setProductThumbnail: vi.fn(),
   syncGroceryCatalogueFromReceipt: vi.fn(),
   upsertGroceryProduct: vi.fn(),
+  enrichReceiptsWithCatalogueThumbs: vi.fn(async (_uid: string, receipts: unknown) => receipts),
+  fillMissingGroceryImages: vi.fn(),
 }))
 
 vi.mock("@/lib/server/storage-admin", () => ({

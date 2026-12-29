@@ -28,6 +28,9 @@ import { ProductDescriptionDisplay } from "@/components/product-description-disp
 import { WantPriceResearchBadge } from "@/components/want-research-panel"
 import { getListingPlatforms, getListingStatus } from "@/lib/utils/product-listing"
 import type { WantProduct } from "@/lib/types/product"
+import type { UserTag } from "@/lib/types/tag"
+import { TagChips } from "@/components/tag-chips"
+import { markdownPreview } from "@/lib/utils/markdown-preview"
 
 function formatByEmail(
   email: string | undefined,
@@ -62,6 +65,7 @@ interface ProductListProps {
   viewerEmail?: string | null
   /** Resolve `storeId` on “have” products */
   stores?: Store[]
+  tags?: UserTag[]
   onEdit: (product: Product) => void
   onDelete: () => void
 }
@@ -72,6 +76,7 @@ export default function ProductList({
   viewMode = "grid",
   viewerEmail,
   stores = [],
+  tags = [],
   onEdit,
   onDelete,
 }: ProductListProps) {
@@ -535,6 +540,12 @@ export default function ProductList({
               mode="block"
               className="text-sm text-gray-600 dark:text-gray-400"
             />
+            <TagChips tagIds={product.tagIds} tags={tags} />
+            {(product.notesPreview || product.notes) && (
+              <p className="line-clamp-3 text-sm text-gray-600 dark:text-gray-400">
+                {product.notesPreview || markdownPreview(product.notes || "")}
+              </p>
+            )}
             
             {product.type === "want" && (
               <WantPriceResearchBadge product={product as WantProduct} />

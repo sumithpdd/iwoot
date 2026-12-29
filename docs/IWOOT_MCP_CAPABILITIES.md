@@ -93,12 +93,30 @@ A receipt is not fully processed merely because its image was stored.
 | `upload_receipt_attachment` | Marks uploaded only after Storage succeeds |
 | `search_grocery_products` / `upsert_grocery_product` | Catalogue separate from transactions |
 | `add_product_image_reference` / `set_product_thumbnail` | `exact` vs `representative` image matches |
+| `fill_missing_grocery_images` | Backfill missing catalogue and receipt thumbnails |
 
 Search `almonds` or `Mandler`. Search `walnuts` or `valnødder`. Search `nuts` returns almonds, cashews, and walnuts. Historical purchases are not pantry stock.
 
 ## Unified search
 
-`search_iwoot` searches I Have, I Want, groceries, receipts, notes, warranties, stores, brands, research, and listings. Grocery questions return grocery/receipt hits, not unrelated assets.
+`search_iwoot` searches I Have, I Want, groceries, receipts, notes, note revisions via note bodies, project tags, research links, specifications, purchase/warranty history, stores, brands, and listings. Grocery questions return grocery/receipt hits, not unrelated assets. Results include `limit`, `offset`, `count`, and `totalMatched`.
+
+## Notes, tags, projects and price watches (MCP 0.7.0)
+
+| Tool | Notes |
+|------|--------|
+| `create_note` / `list_notes` / `get_note` / `update_note` | Structured Markdown notes. Updates keep revisions |
+| `get_note_history` / `restore_note_revision` / `search_notes` | Diffs and restore |
+| `create_tag` / `list_tags` / `rename_tag` / `merge_tags` | User-scoped reusable tags; create is idempotent by slug |
+| `assign_tag` / `remove_tag` / `search_by_tag` | Many-to-many assignment |
+| `get_project_overview` / `get_research_timeline` | Project dashboard; alternatives are not double-counted |
+| `list_price_history` / `record_stock_status` | Out-of-stock, sold, historical, unverified, and conditional offers are not current deals |
+| `create_price_watch` / `list_price_watches` | `user_requested` restock notices are distinct from `iwoot_managed` watches |
+| `reuse_catalogue_product_image` | Catalogue photo reuse with provenance; serial and condition are not copied |
+| `notes_migration_dry_run` | Read-only notes/tags preview. Production apply requires approval |
+| `append_product_notes` | Unchanged contract: still appends to `product.notes`, and also creates a structured note |
+
+Read-scoped tokens receive list/get/search/project/price-history tools. Write tools stay hidden unless the token includes `write`.
 
 ## Existing resale / want tools
 

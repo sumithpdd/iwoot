@@ -15,6 +15,7 @@ import {
 import { importUserAssetFromUrl } from "@/lib/server/resale/product-media"
 import { identifyGroceryProduct } from "@/lib/server/ai/grocery-product-identify"
 import type { Receipt, ReceiptItem } from "@/lib/types/receipt"
+import { isShoppingReceipt } from "@/lib/types/receipt"
 import {
   GROCERY_PRODUCT_SCHEMA_VERSION,
   type GroceryImageMatchType,
@@ -22,6 +23,7 @@ import {
   type GroceryProduct,
   type GroceryVerificationStatus,
 } from "@/lib/types/grocery-product"
+import { discoverGroceryProductImage } from "@/lib/server/grocery-image-discovery"
 import { groceryProductKey } from "@/lib/utils/grocery-product-key"
 import { grocerySearchNeedles } from "@/lib/utils/grocery-categories"
 import { translateGroceryItemName } from "@/lib/utils/grocery-translate"
@@ -224,6 +226,48 @@ async function backfillReceiptThumbnails(
   }
 }
 
+async function backfillAllReceiptThumbnails(uid: string) {
+  const [receipts, products] = await Promise.all([
+    listReceiptsByUser(uid),
+    listGroceryProductsByUser(uid),
+  ])
+  const byId = new Map(
+    (products || [])
+      .filter((product) => product.id && product.thumbnailUrl)
+      .map((product) => [product.id!, product])
+  )
+  const byKey = new Map(
+    (products || [])
+      .filter((product) => product.thumbnailUrl)
+      .map((product) => [product.key, product])
+  )
+  for (const receipt of receipts || []) {
+    let changed = false
+    const items = (receipt.items || []).map((item) => {
+      const product =
+        (item.groceryProductId && byId.get(item.groceryProductId)) ||
+        (item.productId && byKey.get(item.productId)) ||
+        undefined
+      if (!product?.thumbnailUrl) return item
+      if (
+        item.thumbnailUrl === product.thumbnailUrl &&
+        item.groceryProductId === product.id
+      ) {
+        return item
+      }
+      changed = true
+      return {
+        ...item,
+        groceryProductId: product.id,
+        thumbnailUrl: product.thumbnailUrl,
+      }
+    })
+    if (changed && receipt.id) {
+      await updateReceiptDoc(receipt.id, { items })
+    }
+  }
+}
+
 async function storeGroceryImage(
   uid: string,
   productId: string,
@@ -309,7 +353,11 @@ export async function addProductImageReference(
     thumbnailUrl,
     imageMatchConfidence: input.confidence ?? owned.product.imageMatchConfidence,
     verificationStatus:
-      matchType === "exact" ? "verified" : owned.product.verificationStatus || "representative",
+      matchType === "exact"
+        ? "verified"
+        : owned.product.verificationStatus === "verified"
+          ? "verified"
+          : "representative",
   })
   if (thumbnailUrl) {
     await backfillReceiptThumbnails(uid, owned.product, thumbnailUrl)
@@ -368,16 +416,161 @@ export async function identifyAndStoreGroceryProduct(
     imageMatchConfidence: identified.confidence ?? owned.product.imageMatchConfidence,
     lastAiUsage: identified.usage || undefined,
   })
+  const refreshed = await getOwnedGroceryProduct(uid, productId)
+  const imageDiscovery = refreshed.ok
+    ? await discoverAndStoreGroceryProductImage(uid, refreshed.product)
+    : { attempted: false, stored: false, matchType: null, note: "Product missing after identify" }
   return {
     ok: true as const,
     productId,
     identified,
-    imageDiscovery: {
+    imageDiscovery,
+  }
+}
+
+export async function enrichReceiptsWithCatalogueThumbs(
+  uid: string,
+  receipts: Receipt[]
+): Promise<Receipt[]> {
+  const products = (await listGroceryProductsByUser(uid)) || []
+  const byId = new Map(products.filter((product) => product.id).map((product) => [product.id!, product]))
+  const byKey = new Map(products.map((product) => [product.key, product]))
+  return receipts.map((receipt) => ({
+    ...receipt,
+    items: (receipt.items || []).map((item) => {
+      const product =
+        (item.groceryProductId && byId.get(item.groceryProductId)) ||
+        (item.productId && byKey.get(item.productId)) ||
+        undefined
+      if (!product) return item
+      return {
+        ...item,
+        groceryProductId: item.groceryProductId || product.id,
+        thumbnailUrl: item.thumbnailUrl || product.thumbnailUrl,
+        brand: item.brand || product.brand,
+        barcode: item.barcode || product.barcode,
+      }
+    }),
+  }))
+}
+
+export async function backfillGroceryCatalogueFromReceipts(uid: string) {
+  const receipts = ((await listReceiptsByUser(uid)) || []).filter(isShoppingReceipt)
+  let updatedReceipts = 0
+  for (const receipt of receipts) {
+    const needsCatalogue = (receipt.items || []).some(
+      (item) => isProductLine(item) && !item.groceryProductId
+    )
+    if (!needsCatalogue || !receipt.id) continue
+    const items = await syncGroceryCatalogueFromReceipt(uid, receipt, {
+      incrementPurchase: true,
+    })
+    await updateReceiptDoc(receipt.id, { items })
+    updatedReceipts += 1
+  }
+  return { updatedReceipts }
+}
+
+export async function discoverAndStoreGroceryProductImage(
+  uid: string,
+  product: GroceryProduct
+) {
+  if (!product.id) {
+    return {
       attempted: false,
+      stored: false,
       matchType: null,
-      note: identified.imageHint
-        ? `Manufacturer or retailer hint: ${identified.imageHint}. Attach a confirmed image URL to store it.`
-        : "No confirmed manufacturer or retailer image URL.",
-    },
+      note: "Product id missing",
+    }
+  }
+  if (product.thumbnailUrl) {
+    return {
+      attempted: false,
+      stored: true,
+      matchType: product.imageReferences?.find((ref) => ref.thumbnailUrl === product.thumbnailUrl || ref.url === product.thumbnailUrl)?.matchType ?? null,
+      thumbnailUrl: product.thumbnailUrl,
+      note: "Existing catalogue thumbnail reused",
+    }
+  }
+  try {
+    const candidate = await discoverGroceryProductImage(product)
+    if (!candidate) {
+      return {
+        attempted: true,
+        stored: false,
+        matchType: null,
+        note: "No confirmed manufacturer image and no representative candidate.",
+      }
+    }
+    const stored = await addProductImageReference(uid, {
+      productId: product.id,
+      imageUrl: candidate.imageUrl,
+      source: candidate.source,
+      sourceUrl: candidate.sourceUrl,
+      matchType: candidate.matchType,
+      confidence: candidate.confidence,
+      verificationStatus: candidate.matchType === "exact" ? "verified" : "representative",
+      setPrimary: true,
+    })
+    if (!stored.ok) {
+      return {
+        attempted: true,
+        stored: false,
+        matchType: candidate.matchType,
+        note: stored.error,
+      }
+    }
+    return {
+      attempted: true,
+      stored: true,
+      matchType: stored.matchType,
+      thumbnailUrl: stored.thumbnailUrl,
+      verificationStatus: stored.verificationStatus,
+      note:
+        stored.matchType === "exact"
+          ? "Stored a barcode-confirmed product image."
+          : "Stored a representative image because packaging was not confirmed.",
+    }
+  } catch (error) {
+    return {
+      attempted: true,
+      stored: false,
+      matchType: null,
+      note: error instanceof Error ? error.message : "Image store failed",
+    }
+  }
+}
+
+export async function fillMissingGroceryImages(
+  uid: string,
+  options?: { limit?: number; productId?: string }
+) {
+  const catalogue = await backfillGroceryCatalogueFromReceipts(uid)
+  await backfillAllReceiptThumbnails(uid)
+  const products = (await listGroceryProductsByUser(uid)) || []
+  const missing = products.filter(
+    (product) =>
+      product.id &&
+      !product.thumbnailUrl &&
+      (!options?.productId || product.id === options.productId)
+  )
+  const limit = Math.min(Math.max(options?.limit ?? 6, 1), 12)
+  const results = []
+  for (const product of missing.slice(0, limit)) {
+    const stored = await discoverAndStoreGroceryProductImage(uid, product)
+    results.push({
+      productId: product.id,
+      name: product.name,
+      ...stored,
+    })
+  }
+  await backfillAllReceiptThumbnails(uid)
+  const after = (await listGroceryProductsByUser(uid)) || []
+  return {
+    ok: true as const,
+    catalogueReceiptsUpdated: catalogue.updatedReceipts,
+    processed: results.length,
+    remaining: after.filter((product) => !product.thumbnailUrl).length,
+    results,
   }
 }
